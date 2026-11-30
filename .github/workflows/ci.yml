@@ -22,7 +22,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   database:
-    name: Base de données (RLS, droits, analyse)
+    name: Base de données et intégration (RLS, droits, parcours réels)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,12 +31,18 @@ jobs:
           node-version: 24
       - name: Installer la CLI Supabase (version figée)
         run: npm ci
-      - name: Démarrer la base locale et appliquer les migrations
-        run: npx supabase db start
+      - name: Démarrer Supabase local et appliquer les migrations
+        run: npx supabase start
       - name: Tests RLS et droits (pgTAP)
         run: npx supabase test db
       - name: Analyse de sécurité de la base
         run: npx supabase db lint --level warning --fail-on warning
+      - uses: astral-sh/setup-uv@v6
+      - name: Tests d'intégration de l'API (Supabase réel, TOTP, e-mails)
+        working-directory: api
+        run: |
+          uv sync --locked
+          uv run pytest tests/test_integration_invitations.py
 
   api:
     name: API (lint, sécurité, tests, dépendances)

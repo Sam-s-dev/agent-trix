@@ -71,7 +71,7 @@ def test_production_refuse_les_reglages_dangereux(hosts, origins):
 
 def test_les_secrets_ne_sont_jamais_affiches():
     secret = "sk-ceci-est-un-secret-de-test"
-    settings = make_settings(groq_api_key=secret, supabase_service_role_key=secret)
+    settings = make_settings(groq_api_key=secret, supabase_secret_key=secret)
     assert secret not in repr(settings)
     assert secret not in str(settings.model_dump())
     assert settings.groq_api_key.get_secret_value() == secret

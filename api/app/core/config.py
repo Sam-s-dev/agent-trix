@@ -3,11 +3,12 @@
 Règles :
 - les secrets sont des `SecretStr` : jamais affichés dans un log, une erreur ou un repr ;
 - une clé inconnue dans .env fait échouer le démarrage (faute de frappe = erreur visible) ;
-- la production refuse les réglages dangereux (hôtes ou origines « * », origines en http).
+- la production refuse les réglages dangereux (hôtes ou origines « * », http, SMTP non chiffré).
 """
 
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,10 +39,21 @@ class Settings(BaseSettings):
     allowed_hosts: list[str] = ["localhost", "127.0.0.1"]
     cors_origins: list[str] = []
 
-    # Supabase (étape 1)
+    # Adresse de l'application web (liens envoyés par e-mail).
+    web_app_url: str = "http://localhost:5173"
+
+    # Supabase. La clé secrète est réservée aux tâches système listées (voir core/supabase.py).
     supabase_url: str | None = None
-    supabase_anon_key: SecretStr | None = None
-    supabase_service_role_key: SecretStr | None = None
+    supabase_publishable_key: str | None = None
+    supabase_secret_key: SecretStr | None = None
+
+    # Envoi d'e-mails par SMTP (service externe en production, boîte de test en local).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = "TRIX · TRILLIONX <no-reply@localhost>"
 
     # Composio (étape 5)
     composio_api_key: SecretStr | None = None
@@ -67,6 +79,12 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "CORS_ORIGINS : seules des origines https:// précises en production."
                 )
+        if not self.web_app_url.startswith("https://"):
+            raise ValueError("WEB_APP_URL doit être en https:// en production.")
+        if self.supabase_url and not self.supabase_url.startswith("https://"):
+            raise ValueError("SUPABASE_URL doit être en https:// en production.")
+        if self.smtp_host and self.smtp_security == "none":
+            raise ValueError("SMTP_SECURITY ne peut pas être « none » en production.")
         return self
 
 

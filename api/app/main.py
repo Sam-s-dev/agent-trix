@@ -1,12 +1,19 @@
 """Point d'entrée de l'API TRIX."""
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import Settings, get_settings
+from app.core.mailer import EnvoiImpossible
 from app.core.security_headers import SecurityHeadersMiddleware
-from app.routes import health
+from app.core.supabase import SupabaseIndisponible
+from app.routes import admin, health, invitations
+
+log = logging.getLogger("trix")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.cors_origins,
             allow_credentials=True,
-            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_methods=["GET", "POST", "PATCH"],  # aucune suppression définitive
             allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         )
     # Plus extérieur : même les réponses de rejet reçoivent les en-têtes de sécurité.
@@ -37,7 +44,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         SecurityHeadersMiddleware, hsts=settings.is_production, docs_enabled=docs_enabled
     )
 
+    @app.exception_handler(SupabaseIndisponible)
+    @app.exception_handler(EnvoiImpossible)
+    async def _service_indisponible(_: Request, exc: Exception) -> JSONResponse:
+        log.error("Service externe indisponible : %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Service momentanément indisponible. Réessayez dans un instant."},
+        )
+
     app.include_router(health.router)
+    app.include_router(admin.router)
+    app.include_router(invitations.router)
     return app
 
 

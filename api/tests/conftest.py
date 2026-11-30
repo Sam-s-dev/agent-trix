@@ -22,5 +22,6 @@ def prod_client() -> TestClient:
     settings = make_settings(
         app_env=Environment.PRODUCTION,
         cors_origins=["https://app.trillionx.example"],
+        web_app_url="https://app.trillionx.example",
     )
     return TestClient(create_app(settings), base_url="https://testserver")

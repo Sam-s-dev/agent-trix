@@ -1,0 +1,164 @@
+"""Accès à Supabase.
+
+Deux façons d'appeler, jamais mélangées :
+- `as_user(jeton)` : avec le jeton du membre connecté → les règles RLS s'appliquent (règle d'or) ;
+- `system` : avec la clé secrète → réservé aux tâches système explicitement listées ici :
+    1. vérifier et accepter une invitation (la personne n'a pas encore de compte) ;
+    2. créer le compte d'un invité, bloquer/débloquer la connexion d'un membre.
+"""
+
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+import httpx2
+
+from app.core.config import get_settings
+
+TIMEOUT = httpx2.Timeout(10.0)
+BAN_PERMANENT = "876000h"  # environ 100 ans
+
+
+class SupabaseIndisponible(Exception):
+    """Supabase ne répond pas ou n'est pas configuré."""
+
+
+@dataclass
+class ErreurBase(Exception):
+    """Erreur renvoyée par la base (code PostgreSQL, ex. 42501 = droit refusé)."""
+
+    status: int
+    code: str
+    message: str
+
+
+def _verifier(reponse: httpx2.Response) -> httpx2.Response:
+    if reponse.status_code >= 500:
+        raise SupabaseIndisponible(f"Supabase a répondu {reponse.status_code}")
+    if reponse.status_code >= 400:
+        try:
+            corps = reponse.json()
+        except ValueError:
+            corps = {}
+        raise ErreurBase(
+            status=reponse.status_code,
+            code=str(corps.get("code") or corps.get("error_code") or ""),
+            message=str(corps.get("message") or corps.get("msg") or ""),
+        )
+    return reponse
+
+
+class Supabase:
+    def __init__(
+        self,
+        url: str,
+        publishable_key: str,
+        secret_key: str,
+        client: httpx2.Client | None = None,
+    ) -> None:
+        self.url = url.rstrip("/")
+        self._publishable = publishable_key
+        self._secret = secret_key
+        self._http = client or httpx2.Client(timeout=TIMEOUT)
+
+    def _requete(self, methode: str, chemin: str, entetes: dict[str, str], **kwargs: Any):
+        try:
+            reponse = self._http.request(methode, f"{self.url}{chemin}", headers=entetes, **kwargs)
+        except httpx2.HTTPError as exc:
+            raise SupabaseIndisponible(type(exc).__name__) from exc
+        return _verifier(reponse)
+
+    # ---------------------------------------------------------------- côté membre (RLS)
+    def utilisateur(self, jeton: str) -> dict[str, Any] | None:
+        """Valide le jeton auprès de Supabase Auth. None si invalide, expiré ou session révoquée."""
+        try:
+            reponse = self._requete(
+                "GET",
+                "/auth/v1/user",
+                {"apikey": self._publishable, "Authorization": f"Bearer {jeton}"},
+            )
+        except ErreurBase:
+            return None
+        return reponse.json()
+
+    def as_user(self, jeton: str) -> "RestClient":
+        return RestClient(self, {"apikey": self._publishable, "Authorization": f"Bearer {jeton}"})
+
+    # ---------------------------------------------------------------- côté système (listé)
+    @property
+    def system(self) -> "RestClient":
+        return RestClient(self, {"apikey": self._secret})
+
+    def admin_creer_utilisateur(self, email: str, mot_de_passe: str, nom: str) -> str:
+        reponse = self._requete(
+            "POST",
+            "/auth/v1/admin/users",
+            {"apikey": self._secret},
+            json={
+                "email": email,
+                "password": mot_de_passe,
+                # La possession de l'adresse est prouvée par le jeton d'invitation reçu par e-mail.
+                "email_confirm": True,
+                "user_metadata": {"full_name": nom},
+            },
+        )
+        return reponse.json()["id"]
+
+    def admin_supprimer_utilisateur(self, user_id: str) -> None:
+        """Uniquement pour annuler un compte que NOUS venons de créer et qui n'a pas abouti."""
+        self._requete("DELETE", f"/auth/v1/admin/users/{user_id}", {"apikey": self._secret})
+
+    def admin_bloquer(self, user_id: str, bloque: bool) -> None:
+        """Bloquer coupe toutes les sessions (rafraîchissement) et empêche la connexion."""
+        self._requete(
+            "PUT",
+            f"/auth/v1/admin/users/{user_id}",
+            {"apikey": self._secret},
+            json={"ban_duration": BAN_PERMANENT if bloque else "none"},
+        )
+
+
+class RestClient:
+    """Petit client PostgREST (API de la base)."""
+
+    def __init__(self, sb: Supabase, entetes: dict[str, str]) -> None:
+        self._sb = sb
+        self._entetes = entetes
+
+    def _appel(self, methode: str, table: str, *, params=None, json=None, retour=False):
+        entetes = dict(self._entetes)
+        if retour:
+            entetes["Prefer"] = "return=representation"
+        reponse = self._sb._requete(methode, f"/rest/v1/{table}", entetes, params=params, json=json)
+        return reponse.json() if reponse.content else None
+
+    def select(self, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        return self._appel("GET", table, params=params) or []
+
+    def insert(self, table: str, ligne: dict[str, Any]) -> list[dict[str, Any]]:
+        return self._appel("POST", table, json=ligne, retour=True) or []
+
+    def update(
+        self, table: str, filtres: dict[str, str], valeurs: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        return self._appel("PATCH", table, params=filtres, json=valeurs, retour=True) or []
+
+    def rpc(self, fonction: str, arguments: dict[str, Any]) -> Any:
+        return self._appel("POST", f"rpc/{fonction}", json=arguments)
+
+
+@lru_cache
+def _client_partage() -> Supabase | None:
+    s = get_settings()
+    if not (s.supabase_url and s.supabase_publishable_key and s.supabase_secret_key):
+        return None
+    return Supabase(
+        s.supabase_url, s.supabase_publishable_key, s.supabase_secret_key.get_secret_value()
+    )
+
+
+def get_supabase() -> Supabase:
+    client = _client_partage()
+    if client is None:
+        raise SupabaseIndisponible("Supabase n'est pas configuré")
+    return client

@@ -142,22 +142,24 @@ reset role;
 -- -------------------------------------------------------------------------------------
 select pg_temp.se_connecter('11111111-1111-1111-1111-111111111111', 'aal2');
 select is(private.is_admin(), true, 'administrateur vérifié : est administrateur');
-select is((select count(*)::int from public.members), 6, 'administrateur : voit tous les membres');
+select is((select count(*)::int from public.members
+            where id::text ~ '^(1{8}|2{8}|3{8}|4{8}|5{8}|6{8})-'), 6,
+          'administrateur : voit tous les membres (y compris ceux des autres)');
 select lives_ok(
   $$insert into public.invitations (email, role_id, invited_by, token_hash, expires_at)
     values ('nouveau@trillionx.test', 'commercial', '11111111-1111-1111-1111-111111111111',
-            repeat('b', 64), now() + interval '2 days')$$,
+            repeat('b', 64), now() + interval '20 hours')$$,
   'administrateur : invite un membre');
 select throws_ok(
   $$insert into public.invitations (email, role_id, invited_by, token_hash, expires_at)
     values ('autre@trillionx.test', 'commercial', '22222222-2222-2222-2222-222222222222',
-            repeat('c', 64), now() + interval '2 days')$$,
+            repeat('c', 64), now() + interval '20 hours')$$,
   '42501', null, 'invitation au nom d''un autre membre refusée');
 select throws_ok(
   $$insert into public.invitations (email, role_id, invited_by, token_hash, expires_at)
     values ('long@trillionx.test', 'commercial', '11111111-1111-1111-1111-111111111111',
             repeat('d', 64), now() + interval '30 days')$$,
-  '23514', null, 'invitation valable plus de 7 jours refusée');
+  '23514', null, 'invitation valable plus de 24 heures refusée');
 select throws_ok(
   $$insert into public.invitations (email, role_id, invited_by, token_hash, expires_at)
     values ('clair@trillionx.test', 'commercial', '11111111-1111-1111-1111-111111111111',
@@ -181,6 +183,11 @@ reset role;
 --    Exécuté sans identité (contexte système) : même là, la règle tient.
 -- -------------------------------------------------------------------------------------
 select set_config('request.jwt.claims', '', true);
+-- Les autres administrateurs déjà présents dans la base locale sont suspendus le temps du test
+-- (tout est annulé par le rollback final).
+update public.members set status = 'suspendu'
+ where role_id = 'administrateur' and status = 'actif'
+   and id <> '11111111-1111-1111-1111-111111111111';
 select throws_ok($$update public.members set status = 'suspendu' where id = '11111111-1111-1111-1111-111111111111'$$,
                  '23514', null, 'le dernier administrateur actif ne peut pas être suspendu');
 

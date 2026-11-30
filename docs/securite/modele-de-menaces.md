@@ -45,7 +45,10 @@ automatique ; la colonne « Test » est remplie au fur et à mesure des étapes.
 | P8 | Environnements séparés (dev / test / prod) | erreur, fuite | infra | étape 0 |
 | P9 | Analyse automatique : secrets, code, dépendances (CI) | fuite, dépendance compromise | CI | étape 0 |
 | P10 | Clés d'idempotence sur chaque action | rejeu / doublon | API + base | étape 4 |
-| P11 | Plafonds de débit par outil, par membre, par heure | abus / volume | API | étape 4 |
+| P11 | Plafonds de débit par outil, par membre, par heure | abus / volume | API | pages publiques d'invitation : ✅ 10/min/IP (mémoire d'un seul processus — à partager avant un déploiement multi-instances) ; envois de TRIX : étape 4 |
+| P17 | Invitation : jeton 256 bits, empreinte seule stockée, 24 h, usage unique, lien dans le fragment `#` (jamais dans les journaux), message d'erreur identique dans tous les cas | vol ou devinette de lien | API + base | ✅ étape 2 |
+| P18 | Suspension/retrait : accès aux données coupé par la RLS **et** sessions coupées (blocage Supabase Auth) ; retrait définitif | ancien membre | API + base | ✅ étape 2 |
+| P19 | Clé secrète Supabase limitée aux tâches système listées dans `api/app/core/supabase.py` | abus de privilège | API | ✅ étape 2 (revue de code) |
 | P12 | Contenu externe encadré comme donnée dans les consignes du modèle | injection | agent | étape 6 |
 | P13 | En-têtes de sécurité HTTP, CORS strict, hôtes autorisés, docs API masquées en prod | attaques web | API | étape 0 |
 | P14 | Secrets typés (jamais affichés), validés au démarrage | fuite | API | étape 0 |

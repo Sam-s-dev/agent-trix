@@ -12,6 +12,10 @@ Chaque décision validée est notée ici avec sa date. On ne la remet pas en que
 | D6 | 2026-11-30 | Modèle IA derrière une couche d'adaptation. Départ : **offre gratuite de Groq**. Changement de fournisseur possible sans réécriture. |
 | D7 | 2026-11-30 | Ordre : fondations → rôles/RLS → invitations → CRM → approbations, journal, pause → Composio → agent → interfaces. |
 | D8 | 2026-11-30 | Les 10 mesures de sécurité supplémentaires proposées sont acceptées (voir `securite/modele-de-menaces.md`). |
+| D9 | 2026-11-30 | Développement avec Supabase en local (Docker). |
+| D10 | 2026-11-30 | Invitation valable **24 h**, par notre propre jeton (empreinte seule stockée). Les liens de mot de passe de Supabase restent à 1 h. |
+| D11 | 2026-11-30 | E-mails envoyés par un **service externe** via SMTP (fournisseur choisi à la mise en ligne ; domaine authentifié SPF/DKIM/DMARC pour éviter les spams). En local : boîte de test Mailpit. |
+| D12 | 2026-11-30 | Après le backend de la phase 1 : proposer un plan front-end avant de le commencer. |
 
 ## Niveaux d'envoi (D5)
 
