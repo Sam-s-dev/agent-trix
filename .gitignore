@@ -1,0 +1,50 @@
+# --- Secrets : ne JAMAIS versionner ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+service-account*.json
+
+# --- Documents internes (spécification d'origine) : hors dépôt ---
+agent.txt
+*.pdf
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node / web / mobile ---
+node_modules/
+.expo/
+.vite/
+web/dist/
+mobile/dist/
+
+# --- Supabase local ---
+supabase/.branches/
+supabase/.temp/
+
+# --- Éditeurs / système ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Claude Code (réglages locaux) ---
+.claude/settings.local.json

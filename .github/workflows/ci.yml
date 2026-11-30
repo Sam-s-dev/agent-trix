@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Droits minimaux pour le jeton GitHub (lecture seule).
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Recherche de secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  api:
+    name: API (lint, sécurité, tests, dépendances)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Installer (versions verrouillées)
+        run: uv sync --locked
+      - name: Style et règles de sécurité (ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Analyse de sécurité (bandit)
+        run: uv run bandit -r app -q
+      - name: Tests
+        run: uv run pytest
+      - name: Vulnérabilités connues des dépendances (pip-audit)
+        run: uv run pip-audit
