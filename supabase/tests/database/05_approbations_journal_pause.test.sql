@@ -241,7 +241,9 @@ alter table public.agent_actions disable trigger actions_avant_maj;
 update public.agent_actions set created_at = now() - interval '13 hours'
  where id = (select id from t where nom = 'vieille');
 alter table public.agent_actions enable trigger actions_avant_maj;
-select results_eq($$select (public.traiter_echeances() ->> 'rappels')::int$$, $$values (1)$$, 'rappel envoyé après 4 h');
+select ok((public.traiter_echeances() ->> 'rappels')::int >= 1, 'les rappels sont traités');
+select isnt((select reminded_at from public.agent_actions where id = (select id from t where nom = 'vieille')), null,
+            'rappel envoyé après 4 h');
 select ok(exists (select 1 from public.notifications where action_id = (select id from t where nom = 'vieille')
                     and member_id = 'c0000000-0000-0000-0000-0000000000ad' and level = 'urgent'),
           'escalade à l''administrateur après 12 h');

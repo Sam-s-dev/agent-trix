@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "Serveur de TRIX, l'agent IA de TRILLIONX"
 requires-python = ">=3.11,<3.14"
 dependencies = [
+    "composio==0.35.0",
     "fastapi>=0.165.0",
     "httpx2>=2.17.0",
     "pydantic-settings>=2.16.3",
+    "truststore>=0.10.5",
     "uvicorn[standard]>=0.55.0",
 ]
 

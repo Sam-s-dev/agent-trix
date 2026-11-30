@@ -10,6 +10,7 @@ Règles pour un envoi vers l'extérieur (jamais « petit ») :
       - consentement non confirmé
       - trop de destinataires
       - le texte parle d'argent ou d'engagement
+      - pièce jointe, ou adresse d'expéditeur modifiée
       - ni modèle approuvé, ni réponse dans une conversation existante
       - outil qui demande toujours une approbation (ex. transfert)
   * sinon                                               → moyen (part seul après 5 min)
@@ -44,6 +45,8 @@ class Contexte:
     conversation_existante: bool = False
     texte: str = ""
     max_destinataires_moyen: int = 5
+    pieces_jointes: bool = False
+    expediteur_modifie: bool = False
 
 
 @dataclass
@@ -81,6 +84,10 @@ def classer(nom_outil: str, ctx: Contexte) -> Classement:
         problemes.append(f"plus de {ctx.max_destinataires_moyen} destinataires")
     if _MOTS_ARGENT.search(_normaliser(ctx.texte)):
         problemes.append("le message parle d'argent ou d'engagement")
+    if ctx.pieces_jointes:
+        problemes.append("le message contient une pièce jointe")
+    if ctx.expediteur_modifie:
+        problemes.append("l'adresse d'expéditeur est modifiée")
     if not (ctx.modele_approuve or ctx.conversation_existante):
         problemes.append("ni modèle approuvé, ni réponse dans une conversation existante")
     if not outil.peut_etre_moyen:

@@ -195,18 +195,7 @@ def test_moyen_delai_annulation_et_petit(api, equipe, sb):  # noqa: F811
     r = api.post(f"/trix/actions/{action['id']}/annuler", headers=h(com1["jeton"]))
     assert r.status_code == 200 and r.json()["status"] == "annulee"
 
-    # Petit : exécuté tout de suite (outil Gmail pas encore branché → échec propre).
-    action, _ = proposer_action(
-        sb,
-        m,
-        outil="GMAIL_FETCH_EMAILS",
-        espace="prospection",
-        resume="Lire les mails",
-        payload={"max_results": 5},
-        idempotency_key=uuid.uuid4().hex,
-    )
-    assert action["level"] == "petit" and action["status"] == "echec"
-    assert action["error"] == "Outil pas encore branché."
+    # (L'exécution immédiate d'une action « petite » est testée dans test_integration_connexions.)
 
 
 def test_bouton_pause(api, equipe):  # noqa: F811

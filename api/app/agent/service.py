@@ -9,6 +9,7 @@ Ordre des contrôles pour une proposition :
 L'exécution est toujours autorisée par la base au dernier moment (commencer_execution).
 """
 
+import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,6 +21,8 @@ from app.core.auth import MembreConnecte
 from app.core.config import get_settings
 from app.core.securite import normaliser_email
 from app.core.supabase import ErreurBase, Supabase, SupabaseIndisponible
+from app.integrations import composio_client
+from app.integrations.composio_client import ErreurOutil, OutilIndisponible
 
 log = logging.getLogger("trix.agent")
 
@@ -37,24 +40,75 @@ class ActionRefusee(Exception):
         self.statut_http = statut_http
 
 
-class OutilIndisponible(Exception):
-    """Erreur passagère d'un outil : un nouvel essai sera tenté."""
-
-
 # ------------------------------------------------------------------------------- exécuteurs
-Executeur = Callable[[dict[str, Any]], dict[str, Any]]
+Executeur = Callable[[Supabase, dict[str, Any]], dict[str, Any]]
 ENVOIS_DE_TEST: list[dict[str, Any]] = []
+TAILLE_MAX_RESULTAT = 50_000  # octets gardés dans la base ; au-delà, seulement un résumé
 
 
-def _executeur_test(payload: dict[str, Any]) -> dict[str, Any]:
+def _executeur_test(_: Supabase, payload: dict[str, Any]) -> dict[str, Any]:
     if get_settings().is_production:
         raise RuntimeError("Outil de test interdit en production.")
     ENVOIS_DE_TEST.append(payload)
     return {"envoye": True, "numero": len(ENVOIS_DE_TEST)}
 
 
-# Les outils réels (Gmail, Agenda…) seront branchés à l'étape 5 (Composio).
-EXECUTEURS: dict[str, Executeur] = {"trix.test_envoi": _executeur_test}
+def _connexion_entreprise(sb: Supabase, toolkit: str) -> dict[str, Any]:
+    lignes = sb.system.select(
+        "integrations",
+        {
+            "select": "id,status,composio_connected_account_id",
+            "toolkit": f"eq.{toolkit}",
+            "kind": "eq.entreprise",
+        },
+    )
+    if (
+        not lignes
+        or lignes[0]["status"] != "actif"
+        or not lignes[0]["composio_connected_account_id"]
+    ):
+        raise ErreurOutil(
+            f"La connexion {toolkit} n'est pas active. Reconnectez-la pour que TRIX reprenne."
+        )
+    return lignes[0]
+
+
+def _executeur_composio(outil: str, toolkit: str) -> Executeur:
+    def executer(sb: Supabase, payload: dict[str, Any]) -> dict[str, Any]:
+        connexion = _connexion_entreprise(sb, toolkit)
+        # Toujours le compte connecté lui-même (jamais une délégation vers une autre boîte).
+        arguments = {**payload, "user_id": "me"}
+        try:
+            donnees = composio_client.get_composio().executer(
+                outil, arguments, connexion["composio_connected_account_id"]
+            )
+        except ErreurOutil as exc:
+            if exc.connexion_expiree:
+                sb.system.update(
+                    "integrations",
+                    {"id": f"eq.{connexion['id']}"},
+                    {"status": "a_reconnecter", "last_error": str(exc)[:500]},
+                )
+            raise
+        sb.system.update(
+            "integrations",
+            {"id": f"eq.{connexion['id']}"},
+            {"last_activity_at": datetime.now(UTC).isoformat(), "last_error": None},
+        )
+        return donnees
+
+    return executer
+
+
+# Tous les outils Gmail autorisés (jamais les interdits : ils n'ont pas d'exécuteur).
+EXECUTEURS: dict[str, Executeur] = {
+    "trix.test_envoi": _executeur_test,
+    **{
+        nom: _executeur_composio(nom, "gmail")
+        for nom, o in OUTILS.items()
+        if nom.startswith("GMAIL_") and o.niveau_base != "interdit"
+    },
+}
 
 
 # ------------------------------------------------------------------------------- proposer
@@ -152,6 +206,8 @@ def proposer_action(
             conversation_existante=conversation_existante,
             texte=f"{resume} {texte_du_contenu(payload)}",
             max_destinataires_moyen=reglages[0]["max_destinataires_moyen"],
+            pieces_jointes=bool(payload.get("attachment")),
+            expediteur_modifie=bool(payload.get("from_email")),
         ),
     )
     ligne = {
@@ -209,7 +265,17 @@ def executer_action(sb: Supabase, action_id: str) -> str:
             },
         )
     try:
-        resultat = executeur(autorisation["payload"])
+        resultat = executeur(sb, autorisation["payload"])
+    except ErreurOutil as exc:
+        return sb.system.rpc(
+            "terminer_execution",
+            {
+                "p_action_id": action_id,
+                "p_succes": False,
+                "p_erreur": str(exc)[:500],
+                "p_reessayer": False,
+            },
+        )
     except OutilIndisponible as exc:
         log.warning("Outil indisponible pour %s : %s", action_id, exc)
         return sb.system.rpc(
@@ -232,6 +298,11 @@ def executer_action(sb: Supabase, action_id: str) -> str:
                 "p_reessayer": False,
             },
         )
+    if (
+        len(json.dumps(resultat, ensure_ascii=False, default=str).encode("utf-8"))
+        > TAILLE_MAX_RESULTAT
+    ):
+        resultat = {"resume": "résultat volumineux non conservé", "cles": sorted(resultat)[:20]}
     return sb.system.rpc(
         "terminer_execution", {"p_action_id": action_id, "p_succes": True, "p_resultat": resultat}
     )

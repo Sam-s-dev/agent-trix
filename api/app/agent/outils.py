@@ -26,8 +26,9 @@ class Outil:
     description: str = ""
 
 
-# Noms de champs Gmail à confirmer dans la documentation Composio à l'étape 5.
-_DEST_GMAIL = ("recipient_email", "to", "cc", "bcc", "extra_recipients")
+# Champs vérifiés dans les schémas Composio (outils Gmail, version 20261125_00) :
+# recipient_email (alias « to »), extra_recipients, cc, bcc ; « recipients » pour le transfert.
+_DEST_GMAIL = ("recipient_email", "to", "extra_recipients", "cc", "bcc", "recipients")
 
 
 def _gmail(nom: str, niveau: Niveau, **kw) -> tuple[str, Outil]:
@@ -102,7 +103,10 @@ OUTILS: dict[str, Outil] = dict(
         # --- Gmail : envois (moyen possible selon les conditions, sinon grand)
         _gmail("GMAIL_REPLY_TO_THREAD", "grand", envoi_externe=True, peut_etre_moyen=True),
         _gmail("GMAIL_SEND_EMAIL", "grand", envoi_externe=True, peut_etre_moyen=True),
-        _gmail("GMAIL_SEND_DRAFT", "grand", envoi_externe=True, peut_etre_moyen=True),
+        # Envoi d'un brouillon : le contenu ne contient que son identifiant, l'approbateur ne
+        # verrait ni le texte ni les destinataires. Interdit tant que le serveur ne lit pas
+        # le brouillon pour le montrer (TRIX utilise GMAIL_SEND_EMAIL à la place).
+        _gmail("GMAIL_SEND_DRAFT", "interdit", envoi_externe=True),
         _gmail("GMAIL_FORWARD_MESSAGE", "grand", envoi_externe=True),
         # --- Gmail : réglages → grand
         *[

@@ -119,3 +119,24 @@ def test_destinataire_invalide_refuse(valeur):
 def test_texte_analyse_inclut_tout_le_contenu():
     contenu = {"objet": "Bonjour", "corps": {"lignes": ["à bientôt", "devis joint"]}}
     assert "devis" in texte_du_contenu(contenu)
+
+
+def test_envoi_de_brouillon_interdit():
+    """L'approbateur ne verrait pas le contenu du brouillon : interdit."""
+    assert classer("GMAIL_SEND_DRAFT", _ctx()).niveau == "interdit"
+
+
+def test_destinataires_du_transfert_et_des_copies_extraits():
+    contenu = {"recipients": ["a@x.gn"], "cc": ["b@x.gn"], "bcc": ["c@x.gn"]}
+    assert extraire_destinataires("GMAIL_FORWARD_MESSAGE", contenu) == [
+        "a@x.gn",
+        "b@x.gn",
+        "c@x.gn",
+    ]
+    contenu = {"to": "d@x.gn", "extra_recipients": ["e@x.gn"]}
+    assert extraire_destinataires("GMAIL_SEND_EMAIL", contenu) == ["d@x.gn", "e@x.gn"]
+
+
+@pytest.mark.parametrize("champ", ["pieces_jointes", "expediteur_modifie"])
+def test_piece_jointe_ou_expediteur_modifie_grand(champ):
+    assert classer("GMAIL_SEND_EMAIL", _ctx(**{champ: True})).niveau == "grand"

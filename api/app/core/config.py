@@ -57,6 +57,14 @@ class Settings(BaseSettings):
 
     # Composio (étape 5)
     composio_api_key: SecretStr | None = None
+    # Identifiant, chez Composio, de « l'entreprise » qui possède les connexions d'entreprise.
+    composio_utilisateur_entreprise: str = "trillionx-entreprise"
+    # Configuration d'authentification Gmail (vide : créée ou retrouvée automatiquement).
+    composio_gmail_auth_config_id: str | None = None
+    # Version FIGÉE des outils Gmail : une mise à jour chez Composio ne change rien sans nous.
+    composio_version_gmail: str = "20261125_00"
+    # Développement derrière un proxy/antivirus : utiliser les certificats du système.
+    certificats_systeme: bool = False
 
     # Modèle IA (étape 6) — derrière une couche d'adaptation, Groq au départ (décision D6)
     ai_provider: AIProvider = AIProvider.GROQ

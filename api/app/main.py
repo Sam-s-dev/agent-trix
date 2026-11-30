@@ -11,7 +11,8 @@ from app.core.config import Settings, get_settings
 from app.core.mailer import EnvoiImpossible
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.supabase import SupabaseIndisponible
-from app.routes import admin, crm, health, invitations, trix
+from app.integrations.composio_client import ErreurOutil
+from app.routes import admin, crm, health, integrations, invitations, trix
 
 log = logging.getLogger("trix")
 
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(SupabaseIndisponible)
     @app.exception_handler(EnvoiImpossible)
+    @app.exception_handler(ErreurOutil)  # ex. Composio non configuré
     async def _service_indisponible(_: Request, exc: Exception) -> JSONResponse:
         log.error("Service externe indisponible : %s", exc)
         return JSONResponse(
@@ -58,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invitations.router)
     app.include_router(crm.router)
     app.include_router(trix.router)
+    app.include_router(integrations.router)
     return app
 
 

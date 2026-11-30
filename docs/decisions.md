@@ -16,6 +16,7 @@ Chaque décision validée est notée ici avec sa date. On ne la remet pas en que
 | D10 | 2026-11-30 | Invitation valable **24 h**, par notre propre jeton (empreinte seule stockée). Les liens de mot de passe de Supabase restent à 1 h. |
 | D11 | 2026-11-30 | E-mails envoyés par un **service externe** via SMTP (fournisseur choisi à la mise en ligne ; domaine authentifié SPF/DKIM/DMARC pour éviter les spams). En local : boîte de test Mailpit. |
 | D12 | 2026-11-30 | Après le backend de la phase 1 : proposer un plan front-end avant de le commencer. |
+| D14 | 2026-11-30 | Gmail connecté à TRIX : l'adresse de l'entreprise (connexion d'entreprise via Composio). Clé Composio uniquement dans `api/.env`. À revoir avant la mise en ligne : application Google à droits limités. |
 | D13 | 2026-11-30 | CRM : étapes Prospect 10 % · Contacté 20 % · Démo 40 % · Proposition 60 % · Gagné 100 % · Perdu 0 % (modifiables par l'administrateur) ; montants en GNF entiers ; prospects et clients dans une seule table `contacts` (stade de cycle de vie) ; les entreprises sont visibles par tous les rôles ayant accès au CRM (anti-doublons), pas les contacts ni les opportunités des autres. |
 
 ## Niveaux d'envoi (D5)
