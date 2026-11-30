@@ -34,18 +34,18 @@ automatique ; la colonne « Test » est remplie au fur et à mesure des étapes.
 | # | Protection | Contre | Où | Test |
 |---|---|---|---|---|
 | P1 | Requêtes de TRIX avec le jeton de l'utilisateur (RLS appliquée) | dépassement de rôle | API + Supabase | RLS et droits : ✅ `supabase/tests/database/01_*` (47 tests) ; côté API : étape 6 |
-| P2 | Classement des envois par règles serveur (petit/moyen/grand/interdit) | injection, erreur IA | API | étape 4 |
-| P3 | Liste blanche des actions Composio ; actions interdites jamais exposées | injection, erreur IA | API | étape 5 |
-| P4 | Approbation liée à l'empreinte du contenu, expiration 24 h | modification après approbation | API + base | étape 4 |
-| P5 | Journal en ajout seul, chaîné par empreinte | effacement de traces | base | étape 4 |
-| P6 | Bouton pause vérifié avant chaque action | emballement | API | étape 4 |
+| P2 | Classement des envois par règles serveur (petit/moyen/grand/interdit) ; destinataires et texte déduits du contenu par le serveur, jamais déclarés par le client ; la base ne fait que relever le niveau | injection, erreur IA, fraude | API + base | ✅ étape 4 (`test_politique.py`, tests pgTAP 05) |
+| P3 | Liste blanche des outils (`api/app/agent/outils.py`) ; outil inconnu ou suppression définitive = interdit, jamais exécuté | injection, erreur IA | API + base | ✅ registre et refus testés ; branchement Composio : étape 5 |
+| P4 | Approbation liée à l'empreinte du contenu final, quatre yeux, expiration 24 h sans exécution, destinataires non modifiables par l'approbateur, droits du demandeur revérifiés à l'exécution | modification après approbation, abus | base | ✅ étape 4 |
+| P5 | Journal en ajout seul (même le propriétaire ne peut ni modifier ni effacer), chaîné par SHA-256, vérifiable (`/journal/verifier`) ; falsification détectée | effacement de traces | base | ✅ étape 4 |
+| P6 | Bouton pause vérifié par la base à la création ET à chaque exécution | emballement | base | ✅ étape 4 |
 | P7 | Double vérification obligatoire : Administrateur, Finance, Resp. commercial (exigée par la base : jeton aal2) | compte volé | Supabase Auth + RLS | ✅ étape 1 (tests 7) ; inscription TOTP : étape 2 |
 | P15 | Inscription libre fermée ; mots de passe forts ; e-mail confirmé | compte frauduleux | Supabase Auth | ✅ `config.jsonc` |
 | P16 | Anti auto-promotion ; toujours un administrateur actif ; admin toujours total | escalade, blocage | base (triggers, contraintes) | ✅ étape 1 |
 | P8 | Environnements séparés (dev / test / prod) | erreur, fuite | infra | étape 0 |
 | P9 | Analyse automatique : secrets, code, dépendances (CI) | fuite, dépendance compromise | CI | étape 0 |
-| P10 | Clés d'idempotence sur chaque action | rejeu / doublon | API + base | étape 4 |
-| P11 | Plafonds de débit par outil, par membre, par heure | abus / volume | API | pages publiques d'invitation : ✅ 10/min/IP (mémoire d'un seul processus — à partager avant un déploiement multi-instances) ; envois de TRIX : étape 4 |
+| P10 | Clé d'idempotence obligatoire (en-tête `Idempotency-Key`), unique en base ; une action ne s'exécute qu'une fois | rejeu / doublon | API + base | ✅ étape 4 |
+| P11 | Plafonds de débit par outil, par membre, par heure | abus / volume | API | pages publiques d'invitation : ✅ 10/min/IP (mémoire d'un seul processus — à partager avant un déploiement multi-instances) ; envois « moyens » de TRIX : ✅ plafonds par membre et global, au-delà → approbation |
 | P17 | Invitation : jeton 256 bits, empreinte seule stockée, 24 h, usage unique, lien dans le fragment `#` (jamais dans les journaux), message d'erreur identique dans tous les cas | vol ou devinette de lien | API + base | ✅ étape 2 |
 | P18 | Suspension/retrait : accès aux données coupé par la RLS **et** sessions coupées (blocage Supabase Auth) ; retrait définitif | ancien membre | API + base | ✅ étape 2 |
 | P20 | CRM : un commercial ne voit et ne modifie que ses contacts et opportunités, ne réattribue pas, ne rattache pas au contact d'un autre ; historique des activités non modifiable ; un membre ne peut pas se faire passer pour TRIX ; consentement justifié et daté par la base | dépassement de rôle, fraude, envoi sans accord | base (RLS, triggers) | ✅ étape 3 (39 tests pgTAP + parcours API) |

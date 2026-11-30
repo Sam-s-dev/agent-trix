@@ -31,7 +31,13 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 | `/admin/invitations`, `/admin/membres` | administration (administrateur doublement vérifié) |
 | `/invitations/verifier`, `/invitations/accepter` | pages publiques du lien d'invitation (24 h) |
 | `/crm/entreprises`, `/crm/contacts`, `/crm/opportunites`, `/crm/activites`, `/crm/pipeline` | CRM, filtré par la base selon le rôle |
-| `/crm/produits`, `/crm/etapes` | référentiels |
+| `/crm/produits`, `/crm/etapes` | référentiels (ajout, modification, suppression = archivage, restauration) |
+| `/trix/actions` | demander une action à TRIX (en-tête `Idempotency-Key` obligatoire) ; le serveur la classe |
+| `/approbations` | décisions : approuver (avec modification possible), refuser |
+| `/notifications`, `/journal`, `/journal/verifier` | alertes ; journal d'audit et vérification de sa chaîne |
+| `/admin/trix/pause`, `/admin/trix/reglages` | bouton pause, délais et plafonds |
+
+Tâche de fond (actions dues, rappels, escalades, expirations) : `uv run python -m app.worker`
 
 Base de données locale : voir `supabase/README.md`.
 

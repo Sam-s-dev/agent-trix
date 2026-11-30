@@ -18,6 +18,10 @@ _MESSAGES_METIER = {
     "Il doit toujours rester une étape « perdue ».": status.HTTP_409_CONFLICT,
     "Ce produit a été supprimé : choisissez un produit actif.": status.HTTP_409_CONFLICT,
     "Cette étape a été supprimée : choisissez une étape active.": status.HTTP_409_CONFLICT,
+    "Vous ne pouvez pas approuver votre propre demande.": status.HTTP_403_FORBIDDEN,
+    "Cette demande n'attend plus de décision.": status.HTTP_409_CONFLICT,
+    "Cette action ne peut plus être annulée.": status.HTTP_409_CONFLICT,
+    "TRIX est en pause. Rien n'est envoyé ni modifié.": status.HTTP_409_CONFLICT,
 }
 
 

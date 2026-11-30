@@ -11,7 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.mailer import EnvoiImpossible
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.supabase import SupabaseIndisponible
-from app.routes import admin, crm, health, invitations
+from app.routes import admin, crm, health, invitations, trix
 
 log = logging.getLogger("trix")
 
@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(invitations.router)
     app.include_router(crm.router)
+    app.include_router(trix.router)
     return app
 
 

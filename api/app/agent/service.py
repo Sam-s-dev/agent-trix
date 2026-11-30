@@ -1,0 +1,259 @@
+"""Proposer et exécuter les actions de TRIX.
+
+Ordre des contrôles pour une proposition :
+  1. l'outil est dans la liste blanche ;
+  2. le membre a le droit d'agir dans l'espace (TRIX hérite de son rôle) ;
+  3. le serveur classe l'action (politique.py) ;
+  4. la base enregistre, applique ses garde-fous (pause, plafonds…) et fixe le statut ;
+  5. une action « petite » est exécutée tout de suite ; les autres attendent (délai, approbation).
+L'exécution est toujours autorisée par la base au dernier moment (commencer_execution).
+"""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from app.agent.outils import OUTILS
+from app.agent.politique import Classement, Contexte, Destinataire, classer
+from app.core.auth import MembreConnecte
+from app.core.config import get_settings
+from app.core.securite import normaliser_email
+from app.core.supabase import ErreurBase, Supabase, SupabaseIndisponible
+
+log = logging.getLogger("trix.agent")
+
+CHAMPS_ACTION = (
+    "id,requested_by,tool,space_id,summary,reason,payload,payload_hash,level,level_reasons,"
+    "status,recipients,external_trigger,execute_after,expires_at,decided_by,decided_at,"
+    "decision_comment,attempts,executed_at,error,created_at,updated_at"
+)
+
+
+class ActionRefusee(Exception):
+    def __init__(self, message: str, statut_http: int = 403) -> None:
+        super().__init__(message)
+        self.message = message
+        self.statut_http = statut_http
+
+
+class OutilIndisponible(Exception):
+    """Erreur passagère d'un outil : un nouvel essai sera tenté."""
+
+
+# ------------------------------------------------------------------------------- exécuteurs
+Executeur = Callable[[dict[str, Any]], dict[str, Any]]
+ENVOIS_DE_TEST: list[dict[str, Any]] = []
+
+
+def _executeur_test(payload: dict[str, Any]) -> dict[str, Any]:
+    if get_settings().is_production:
+        raise RuntimeError("Outil de test interdit en production.")
+    ENVOIS_DE_TEST.append(payload)
+    return {"envoye": True, "numero": len(ENVOIS_DE_TEST)}
+
+
+# Les outils réels (Gmail, Agenda…) seront branchés à l'étape 5 (Composio).
+EXECUTEURS: dict[str, Executeur] = {"trix.test_envoi": _executeur_test}
+
+
+# ------------------------------------------------------------------------------- proposer
+def extraire_destinataires(outil: str, payload: dict[str, Any]) -> list[str]:
+    """Adresses lues DANS le contenu (jamais une liste fournie à part). Adresse invalide → refus."""
+    adresses: set[str] = set()
+    for champ in OUTILS[outil].champs_destinataires:
+        valeur = payload.get(champ)
+        if valeur is None:
+            continue
+        for brut in valeur if isinstance(valeur, list) else [valeur]:
+            if not isinstance(brut, str):
+                raise ActionRefusee("Destinataire invalide.", 422)
+            for morceau in brut.replace(";", ",").split(","):
+                if morceau.strip():
+                    try:
+                        adresses.add(normaliser_email(morceau))
+                    except ValueError as err:
+                        raise ActionRefusee("Destinataire invalide.", 422) from err
+    return sorted(adresses)
+
+
+def texte_du_contenu(valeur: Any) -> str:
+    """Tout le texte du contenu, pour l'analyse (argent, engagement)."""
+    if isinstance(valeur, str):
+        return valeur
+    if isinstance(valeur, dict):
+        return " ".join(texte_du_contenu(v) for v in valeur.values())
+    if isinstance(valeur, list):
+        return " ".join(texte_du_contenu(v) for v in valeur)
+    return ""
+
+
+def _destinataires(
+    sb: Supabase, membre: MembreConnecte, adresses: list[str]
+) -> tuple[Destinataire, ...]:
+    """Connu = présent parmi les contacts QUE LE MEMBRE PEUT VOIR (un commercial n'écrit pas aux
+    contacts d'un collègue sans approbation)."""
+    if not adresses:
+        return ()
+    lignes = sb.as_user(membre.jeton).select(
+        "contacts",
+        {
+            "select": "email,consent",
+            "archived_at": "is.null",
+            "email": "in.(" + ",".join(f'"{a}"' for a in adresses) + ")",
+        },
+    )
+    connus = {ligne["email"]: ligne["consent"] for ligne in lignes}
+    return tuple(
+        Destinataire(adresse=a, connu=a in connus, consentement=connus.get(a, "inconnu"))
+        for a in adresses
+    )
+
+
+def proposer_action(
+    sb: Supabase,
+    membre: MembreConnecte,
+    *,
+    outil: str,
+    espace: str,
+    resume: str,
+    payload: dict[str, Any],
+    idempotency_key: str,
+    raison: str = "",
+    # Les deux indicateurs suivants abaissent le niveau d'un envoi : ils ne doivent venir QUE de
+    # vérifications faites par le serveur (modèles approuvés, fil Gmail existant), jamais du client.
+    modele_approuve: bool = False,
+    conversation_existante: bool = False,
+    declenche_par_contenu_externe: bool = False,
+) -> tuple[dict[str, Any], Classement]:
+    if outil not in OUTILS or (outil.startswith("trix.test") and get_settings().is_production):
+        raise ActionRefusee("Cet outil n'est pas autorisé pour TRIX.")
+    adresses = extraire_destinataires(outil, payload)
+
+    db = sb.as_user(membre.jeton)
+    try:
+        acces = db.rpc("mon_acces", {"p_espace": espace})
+        reglages = db.select("agent_settings", {"select": "paused,max_destinataires_moyen"})
+    except ErreurBase as err:
+        raise ActionRefusee("Votre rôle ne permet pas cette action.") from err
+    if acces not in ("limite", "total"):
+        raise ActionRefusee("Votre rôle ne permet pas cette action.")
+    if not reglages:
+        raise ActionRefusee("Votre rôle ne permet pas cette action.")
+    if reglages[0]["paused"]:
+        raise ActionRefusee("TRIX est en pause. Rien n'est envoyé ni modifié.", 409)
+
+    classement = classer(
+        outil,
+        Contexte(
+            destinataires=_destinataires(sb, membre, adresses),
+            declenche_par_contenu_externe=declenche_par_contenu_externe,
+            modele_approuve=modele_approuve,
+            conversation_existante=conversation_existante,
+            texte=f"{resume} {texte_du_contenu(payload)}",
+            max_destinataires_moyen=reglages[0]["max_destinataires_moyen"],
+        ),
+    )
+    ligne = {
+        "requested_by": membre.id,
+        "tool": outil,
+        "space_id": espace,
+        "summary": resume,
+        "reason": raison,
+        "payload": payload,
+        "level": classement.niveau,
+        "level_reasons": classement.raisons,
+        "recipients": adresses,
+        "external_trigger": declenche_par_contenu_externe and OUTILS[outil].envoi_externe,
+        "idempotency_key": idempotency_key,
+    }
+    try:
+        action = sb.system.insert("agent_actions", ligne)[0]
+    except ErreurBase as err:
+        if err.code == "23505":  # même demande reçue deux fois : elle n'est jouée qu'une fois
+            existante = sb.system.select(
+                "agent_actions",
+                {"select": CHAMPS_ACTION, "idempotency_key": f"eq.{idempotency_key}"},
+            )
+            if existante and existante[0]["requested_by"] == membre.id:
+                return existante[0], classement
+            raise ActionRefusee("Clé d'idempotence déjà utilisée.", 409) from err
+        if err.code == "P0001" and "pause" in err.message:
+            raise ActionRefusee("TRIX est en pause. Rien n'est envoyé ni modifié.", 409) from err
+        raise
+
+    if action["status"] == "prete":
+        executer_action(sb, action["id"])
+        action = sb.system.select(
+            "agent_actions", {"select": CHAMPS_ACTION, "id": f"eq.{action['id']}"}
+        )[0]
+    return action, classement
+
+
+# ------------------------------------------------------------------------------- exécuter
+def executer_action(sb: Supabase, action_id: str) -> str:
+    """Exécute une action si la base l'autorise. Renvoie le statut final ou la raison du refus."""
+    autorisation = sb.system.rpc("commencer_execution", {"p_action_id": action_id})
+    if not autorisation.get("ok"):
+        return str(autorisation.get("raison"))
+
+    executeur = EXECUTEURS.get(autorisation["tool"])
+    if executeur is None:
+        return sb.system.rpc(
+            "terminer_execution",
+            {
+                "p_action_id": action_id,
+                "p_succes": False,
+                "p_erreur": "Outil pas encore branché.",
+                "p_reessayer": False,
+            },
+        )
+    try:
+        resultat = executeur(autorisation["payload"])
+    except OutilIndisponible as exc:
+        log.warning("Outil indisponible pour %s : %s", action_id, exc)
+        return sb.system.rpc(
+            "terminer_execution",
+            {
+                "p_action_id": action_id,
+                "p_succes": False,
+                "p_erreur": "L'outil ne répond pas. Nous réessayons.",
+                "p_reessayer": True,
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 — aucune erreur d'outil ne doit rester « en cours »
+        log.error("Échec de l'action %s : %s", action_id, type(exc).__name__)
+        return sb.system.rpc(
+            "terminer_execution",
+            {
+                "p_action_id": action_id,
+                "p_succes": False,
+                "p_erreur": f"Échec : {type(exc).__name__}",
+                "p_reessayer": False,
+            },
+        )
+    return sb.system.rpc(
+        "terminer_execution", {"p_action_id": action_id, "p_succes": True, "p_resultat": resultat}
+    )
+
+
+def traiter_file(sb: Supabase, lot: int = 50) -> dict[str, Any]:
+    """Tâche de fond : exécute les actions dues, puis rappels, escalades et expirations."""
+    maintenant = datetime.now(UTC).isoformat()
+    try:
+        dues = sb.system.select(
+            "agent_actions",
+            {
+                "select": "id",
+                "or": "(status.in.(prete,approuvee,a_reessayer),"
+                f"and(status.eq.programmee,execute_after.lte.{maintenant}))",
+                "order": "created_at",
+                "limit": str(lot),
+            },
+        )
+    except (ErreurBase, SupabaseIndisponible) as exc:
+        log.error("File d'actions illisible : %s", exc)
+        return {"erreur": "file illisible"}
+    resultats = [executer_action(sb, ligne["id"]) for ligne in dues]
+    echeances = sb.system.rpc("traiter_echeances", {})
+    return {"traitees": len(resultats), "echeances": echeances}
