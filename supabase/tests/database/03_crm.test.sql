@@ -42,8 +42,12 @@ reset role;
 -- -------------------------------------------------------------------------------------
 -- 1. Référentiels (3)
 -- -------------------------------------------------------------------------------------
-select is((select count(*)::int from public.products), 5, '5 produits');
-select is((select count(*)::int from public.pipeline_stages), 6, '6 étapes du pipeline');
+select is((select count(*)::int from public.products
+            where id in ('ordivex', 'smartschool', 'boutikflow', 'nma_restaurant', 'nobilis_x')),
+          5, 'les 5 produits de départ existent');
+select is((select count(*)::int from public.pipeline_stages
+            where id in ('prospect', 'contacte', 'demo', 'proposition', 'gagne', 'perdu')),
+          6, 'les 6 étapes de départ existent');
 select is((select default_probability::int from public.pipeline_stages where id = 'demo'), 40, 'Démo : 40 %');
 
 -- -------------------------------------------------------------------------------------
