@@ -38,14 +38,10 @@ def test_parcours_crm(api, equipe):  # noqa: F811
     com1, com2, resp, tech = (equipe[k]["jeton"] for k in ("com1", "com2", "resp", "tech"))
 
     # Référentiels
-    assert [p["id"] for p in api.get("/crm/produits", headers=h(com1)).json()] == [
-        "ordivex",
-        "smartschool",
-        "boutikflow",
-        "nma_restaurant",
-        "nobilis_x",
-    ]
-    assert api.get("/crm/etapes", headers=h(com1)).json()[2]["default_probability"] == 40
+    produits = {p["id"] for p in api.get("/crm/produits", headers=h(com1)).json()}
+    assert {"ordivex", "smartschool", "boutikflow", "nma_restaurant", "nobilis_x"} <= produits
+    etapes = {e["id"]: e for e in api.get("/crm/etapes", headers=h(com1)).json()}
+    assert etapes["demo"]["default_probability"] == 40
 
     # Le commercial 1 crée entreprise, contact (avec consentement), opportunité, activité.
     nom = f"Pharmacie {_unique()}"
@@ -166,3 +162,60 @@ def test_validations_crm(api, equipe):  # noqa: F811
     for route, corps in cas:
         assert api.post(route, headers=h(com1), json=corps).status_code == 422, corps
     assert api.get("/crm/contacts", headers=h(com1), params={"q": "a%' or 1=1"}).status_code == 422
+
+
+def _lettres() -> str:
+    """Nom aléatoire fait uniquement de lettres (les identifiants sont dérivés du nom)."""
+    return "".join(chr(ord("a") + int(c, 16) % 26) for c in uuid.uuid4().hex[:10])
+
+
+def test_gestion_produits_et_etapes(api, equipe):  # noqa: F811
+    com1, resp = equipe["com1"]["jeton"], equipe["resp"]["jeton"]
+    nom = f"Produit {_lettres()}"
+
+    # Le commercial n'a pas le droit ; le responsable commercial, si.
+    assert api.post("/crm/produits", headers=h(com1), json={"name": nom}).status_code == 403
+    r = api.post("/crm/produits", headers=h(resp), json={"name": nom, "position": 6})
+    assert r.status_code == 201, r.text
+    ident = r.json()["id"]
+    assert ident == nom.lower().replace(" ", "_")
+    assert api.post("/crm/produits", headers=h(resp), json={"name": nom}).status_code == 409
+
+    r = api.patch(f"/crm/produits/{ident}", headers=h(resp), json={"name": nom + " Plus"})
+    assert r.status_code == 200 and r.json()["name"] == nom + " Plus"
+
+    # Supprimer (archiver) : il n'est plus proposé ; restaurer : il revient.
+    assert api.post(f"/crm/produits/{ident}/archiver", headers=h(resp)).status_code == 200
+    assert ident not in {p["id"] for p in api.get("/crm/produits", headers=h(com1)).json()}
+    r = api.post(
+        "/crm/opportunites",
+        headers=h(com1),
+        json={"title": "X", "product_id": ident, "company_id": _entreprise(api, com1)},
+    )
+    assert r.status_code == 409  # produit supprimé : impossible de vendre
+    assert api.post(f"/crm/produits/{ident}/restaurer", headers=h(resp)).status_code == 200
+
+    # Étapes : ajout, modification ; la seule étape gagnée ne peut pas être supprimée.
+    etape = f"Etape {_lettres()}"
+    r = api.post(
+        "/crm/etapes",
+        headers=h(resp),
+        json={"name": etape, "position": 5, "default_probability": 75},
+    )
+    assert r.status_code == 201, r.text
+    r = api.patch(
+        f"/crm/etapes/{r.json()['id']}", headers=h(resp), json={"default_probability": 80}
+    )
+    assert r.status_code == 200 and r.json()["default_probability"] == 80
+    r = api.post("/crm/etapes/gagne/archiver", headers=h(resp))
+    # Refusé : soit elle contient des opportunités gagnées, soit c'est la seule étape gagnée.
+    assert r.status_code == 409
+
+
+def _entreprise(api, jeton: str) -> str:  # noqa: F811
+    r = api.post(
+        "/crm/entreprises",
+        headers=h(jeton),
+        json={"name": f"Societe {_lettres()}", "city": "Mamou"},
+    )
+    return r.json()["id"]

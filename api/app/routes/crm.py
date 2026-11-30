@@ -6,11 +6,12 @@ Aucune suppression : archivage.
 """
 
 import re
+import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.auth import MembreConnecte, membre_connecte
@@ -293,7 +294,7 @@ def _modifier(
     db: RestClient,
     table: str,
     vue: type[BaseModel],
-    ident: UUID,
+    ident: UUID | str,
     valeurs: dict[str, Any],
     doublon: str,
     filtres: dict[str, str] | None = None,
@@ -312,7 +313,7 @@ def _modifier(
     return vue(**lignes[0])
 
 
-def _archiver(db: RestClient, table: str, vue: type[BaseModel], ident: UUID):
+def _archiver(db: RestClient, table: str, vue: type[BaseModel], ident: UUID | str):
     return _modifier(
         db,
         table,
@@ -333,10 +334,38 @@ def _filtre_archives(archives: bool) -> dict[str, str]:
 
 
 # ------------------------------------------------------------------------------- référentiels
+# Gérés par l'administrateur ou toute personne qui en a le droit (décidé par la base) :
+# produits → sous-espace « Catalogue », étapes → sous-espace « Opportunités ».
+# « Supprimer » = archiver : l'élément n'est plus proposé mais reste dans l'historique.
+IdReferentiel = Annotated[str, Path(pattern=_ID_RE)]
+
+
+def _identifiant(nom: str) -> str:
+    """« N'ma Restaurant » → « nma_restaurant »."""
+    sans_accents = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode()
+    ident = re.sub(r"[^a-z]+", "_", sans_accents.lower().replace("'", "")).strip("_")[:40]
+    if not ident:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Nom invalide : utilisez des lettres."
+        )
+    return ident
+
+
 class ProduitVue(BaseModel):
     id: str
     name: str
     position: int
+    archived_at: datetime | None
+
+
+class ProduitCreation(_Base):
+    name: str = Field(min_length=1, max_length=80)
+    position: int = Field(default=100, ge=0, le=10_000)
+
+
+class ProduitModification(_Modification):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    position: int | None = Field(default=None, ge=0, le=10_000)
 
 
 class EtapeVue(BaseModel):
@@ -346,23 +375,123 @@ class EtapeVue(BaseModel):
     default_probability: int
     is_won: bool
     is_lost: bool
+    archived_at: datetime | None
 
 
-@router.get("/produits")
-def produits(membre: Membre, sb: SB) -> list[ProduitVue]:
-    return _lister(
-        _db(membre, sb), "products", ProduitVue, {"archived_at": "is.null", "order": "position"}
+class EtapeCreation(_Base):
+    name: str = Field(min_length=1, max_length=80)
+    position: int = Field(default=100, ge=0, le=10_000)
+    default_probability: int = Field(ge=0, le=100)
+    is_won: bool = False
+    is_lost: bool = False
+
+    @model_validator(mode="after")
+    def _pas_les_deux(self):
+        if self.is_won and self.is_lost:
+            raise ValueError("Une étape ne peut pas être à la fois gagnée et perdue.")
+        return self
+
+
+class EtapeModification(_Modification):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    position: int | None = Field(default=None, ge=0, le=10_000)
+    default_probability: int | None = Field(default=None, ge=0, le=100)
+    is_won: bool | None = None
+    is_lost: bool | None = None
+
+
+def _restaurer(db: RestClient, table: str, vue: type[BaseModel], ident: str):
+    return _modifier(
+        db, table, vue, ident, {"archived_at": None}, "", {"archived_at": "not.is.null"}
     )
 
 
+@router.get("/produits")
+def produits(membre: Membre, sb: SB, archives: bool = False) -> list[ProduitVue]:
+    return _lister(
+        _db(membre, sb),
+        "products",
+        ProduitVue,
+        {"order": "position,name", **_filtre_archives(archives)},
+    )
+
+
+@router.post("/produits", status_code=status.HTTP_201_CREATED)
+def creer_produit(corps: ProduitCreation, membre: Membre, sb: SB) -> ProduitVue:
+    ligne = {"id": _identifiant(corps.name), **corps.model_dump()}
+    try:
+        lignes = _db(membre, sb).insert("products", ligne)
+    except ErreurBase as err:
+        raise http_depuis_base(err, "Un produit porte déjà ce nom.") from None
+    return ProduitVue(**lignes[0])
+
+
+@router.patch("/produits/{ident}")
+def modifier_produit(
+    ident: IdReferentiel, corps: ProduitModification, membre: Membre, sb: SB
+) -> ProduitVue:
+    return _modifier(
+        _db(membre, sb),
+        "products",
+        ProduitVue,
+        ident,
+        corps.model_dump(exclude_unset=True),
+        "Un produit porte déjà ce nom.",
+    )
+
+
+@router.post("/produits/{ident}/archiver")
+def supprimer_produit(ident: IdReferentiel, membre: Membre, sb: SB) -> ProduitVue:
+    return _archiver(_db(membre, sb), "products", ProduitVue, ident)
+
+
+@router.post("/produits/{ident}/restaurer")
+def restaurer_produit(ident: IdReferentiel, membre: Membre, sb: SB) -> ProduitVue:
+    return _restaurer(_db(membre, sb), "products", ProduitVue, ident)
+
+
 @router.get("/etapes")
-def etapes(membre: Membre, sb: SB) -> list[EtapeVue]:
+def etapes(membre: Membre, sb: SB, archives: bool = False) -> list[EtapeVue]:
     return _lister(
         _db(membre, sb),
         "pipeline_stages",
         EtapeVue,
-        {"archived_at": "is.null", "order": "position"},
+        {"order": "position,name", **_filtre_archives(archives)},
     )
+
+
+@router.post("/etapes", status_code=status.HTTP_201_CREATED)
+def creer_etape(corps: EtapeCreation, membre: Membre, sb: SB) -> EtapeVue:
+    ligne = {"id": _identifiant(corps.name), **corps.model_dump()}
+    try:
+        lignes = _db(membre, sb).insert("pipeline_stages", ligne)
+    except ErreurBase as err:
+        raise http_depuis_base(err, "Une étape porte déjà ce nom.") from None
+    return EtapeVue(**lignes[0])
+
+
+@router.patch("/etapes/{ident}")
+def modifier_etape(
+    ident: IdReferentiel, corps: EtapeModification, membre: Membre, sb: SB
+) -> EtapeVue:
+    return _modifier(
+        _db(membre, sb),
+        "pipeline_stages",
+        EtapeVue,
+        ident,
+        corps.model_dump(exclude_unset=True),
+        "Une étape porte déjà ce nom.",
+    )
+
+
+@router.post("/etapes/{ident}/archiver")
+def supprimer_etape(ident: IdReferentiel, membre: Membre, sb: SB) -> EtapeVue:
+    return _archiver(_db(membre, sb), "pipeline_stages", EtapeVue, ident)
+
+
+@router.post("/etapes/{ident}/restaurer")
+def restaurer_etape(ident: IdReferentiel, membre: Membre, sb: SB) -> EtapeVue:
+    return _restaurer(_db(membre, sb), "pipeline_stages", EtapeVue, ident)
 
 
 # ------------------------------------------------------------------------------- entreprises

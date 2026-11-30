@@ -12,6 +12,12 @@ _MESSAGES_METIER = {
     "Impossible : il doit rester au moins un administrateur actif.": status.HTTP_409_CONFLICT,
     "Un membre retiré ne peut pas être réactivé. Envoyez une nouvelle invitation à une autre "
     "adresse.": status.HTTP_409_CONFLICT,
+    "Cette étape contient encore des opportunités : déplacez-les avant de la "
+    "supprimer.": status.HTTP_409_CONFLICT,
+    "Il doit toujours rester une étape « gagnée ».": status.HTTP_409_CONFLICT,
+    "Il doit toujours rester une étape « perdue ».": status.HTTP_409_CONFLICT,
+    "Ce produit a été supprimé : choisissez un produit actif.": status.HTTP_409_CONFLICT,
+    "Cette étape a été supprimée : choisissez une étape active.": status.HTTP_409_CONFLICT,
 }
 
 
