@@ -1,0 +1,2 @@
+-- Données de développement local uniquement (jamais en production).
+-- Les données de référence (rôles, espaces, droits) sont dans les migrations.

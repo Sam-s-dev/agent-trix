@@ -33,13 +33,15 @@ automatique ; la colonne « Test » est remplie au fur et à mesure des étapes.
 
 | # | Protection | Contre | Où | Test |
 |---|---|---|---|---|
-| P1 | Requêtes de TRIX avec le jeton de l'utilisateur (RLS appliquée) | dépassement de rôle | API + Supabase | étape 1 |
+| P1 | Requêtes de TRIX avec le jeton de l'utilisateur (RLS appliquée) | dépassement de rôle | API + Supabase | RLS et droits : ✅ `supabase/tests/database/01_*` (47 tests) ; côté API : étape 6 |
 | P2 | Classement des envois par règles serveur (petit/moyen/grand/interdit) | injection, erreur IA | API | étape 4 |
 | P3 | Liste blanche des actions Composio ; actions interdites jamais exposées | injection, erreur IA | API | étape 5 |
 | P4 | Approbation liée à l'empreinte du contenu, expiration 24 h | modification après approbation | API + base | étape 4 |
 | P5 | Journal en ajout seul, chaîné par empreinte | effacement de traces | base | étape 4 |
 | P6 | Bouton pause vérifié avant chaque action | emballement | API | étape 4 |
-| P7 | Double vérification obligatoire : Administrateur, Finance, Resp. commercial | compte volé | Supabase Auth | étape 2 |
+| P7 | Double vérification obligatoire : Administrateur, Finance, Resp. commercial (exigée par la base : jeton aal2) | compte volé | Supabase Auth + RLS | ✅ étape 1 (tests 7) ; inscription TOTP : étape 2 |
+| P15 | Inscription libre fermée ; mots de passe forts ; e-mail confirmé | compte frauduleux | Supabase Auth | ✅ `config.jsonc` |
+| P16 | Anti auto-promotion ; toujours un administrateur actif ; admin toujours total | escalade, blocage | base (triggers, contraintes) | ✅ étape 1 |
 | P8 | Environnements séparés (dev / test / prod) | erreur, fuite | infra | étape 0 |
 | P9 | Analyse automatique : secrets, code, dépendances (CI) | fuite, dépendance compromise | CI | étape 0 |
 | P10 | Clés d'idempotence sur chaque action | rejeu / doublon | API + base | étape 4 |
