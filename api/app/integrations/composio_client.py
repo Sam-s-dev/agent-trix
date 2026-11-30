@@ -46,7 +46,9 @@ class CompteConnecte:
 
 
 class Connecteur(Protocol):
-    def executer(self, outil: str, arguments: dict[str, Any], compte_id: str) -> dict[str, Any]: ...
+    def executer(
+        self, outil: str, arguments: dict[str, Any], compte_id: str, utilisateur: str
+    ) -> dict[str, Any]: ...
     def lien_connexion(
         self, utilisateur: str, auth_config_id: str, retour: str
     ) -> tuple[str, str]: ...
@@ -82,10 +84,17 @@ class ComposioClient:
     def _version(self, outil: str) -> str | None:
         return self._s.composio_version_gmail if outil.startswith("GMAIL_") else None
 
-    def executer(self, outil: str, arguments: dict[str, Any], compte_id: str) -> dict[str, Any]:
+    def executer(
+        self, outil: str, arguments: dict[str, Any], compte_id: str, utilisateur: str
+    ) -> dict[str, Any]:
+        # Composio exige l'utilisateur propriétaire en plus du compte connecté.
         try:
             reponse = self._c.tools.execute(
-                outil, arguments, connected_account_id=compte_id, version=self._version(outil)
+                outil,
+                arguments,
+                connected_account_id=compte_id,
+                user_id=utilisateur,
+                version=self._version(outil),
             )
         except self._transitoires as exc:
             raise OutilIndisponible(type(exc).__name__) from exc

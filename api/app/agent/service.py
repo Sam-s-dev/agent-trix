@@ -57,7 +57,7 @@ def _connexion_entreprise(sb: Supabase, toolkit: str) -> dict[str, Any]:
     lignes = sb.system.select(
         "integrations",
         {
-            "select": "id,status,composio_connected_account_id",
+            "select": "id,status,composio_connected_account_id,composio_user_id",
             "toolkit": f"eq.{toolkit}",
             "kind": "eq.entreprise",
         },
@@ -80,7 +80,10 @@ def _executeur_composio(outil: str, toolkit: str) -> Executeur:
         arguments = {**payload, "user_id": "me"}
         try:
             donnees = composio_client.get_composio().executer(
-                outil, arguments, connexion["composio_connected_account_id"]
+                outil,
+                arguments,
+                connexion["composio_connected_account_id"],
+                connexion["composio_user_id"],
             )
         except ErreurOutil as exc:
             if exc.connexion_expiree:

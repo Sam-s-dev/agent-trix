@@ -146,7 +146,12 @@ def actualiser(
     }
     if actif and toolkit == "gmail":
         try:  # lecture du profil : simple vérification que la connexion répond
-            profil = composio.executer("GMAIL_GET_PROFILE", {"user_id": "me"}, actif.id)
+            profil = composio.executer(
+                "GMAIL_GET_PROFILE",
+                {"user_id": "me"},
+                actif.id,
+                settings.composio_utilisateur_entreprise,
+            )
             valeurs["account_email"] = str(profil.get("emailAddress") or "")[:254] or None
         except ErreurOutil as exc:
             log.warning("Profil Gmail illisible : %s", exc)
