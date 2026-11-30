@@ -38,11 +38,11 @@ jobs:
       - name: Analyse de sécurité de la base
         run: npx supabase db lint --level warning --fail-on warning
       - uses: astral-sh/setup-uv@v6
-      - name: Tests d'intégration de l'API (Supabase réel, TOTP, e-mails)
+      - name: Tests d'intégration de l'API (Supabase réel, TOTP, e-mails, CRM)
         working-directory: api
         run: |
           uv sync --locked
-          uv run pytest tests/test_integration_invitations.py
+          uv run pytest tests/test_integration_invitations.py tests/test_integration_crm.py
 
   api:
     name: API (lint, sécurité, tests, dépendances)

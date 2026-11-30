@@ -23,7 +23,17 @@ uv run pytest             # tests
 uv run uvicorn app.main:app --reload
 ```
 
-Vérification : <http://127.0.0.1:8000/health>
+Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hors production) :
+<http://127.0.0.1:8000/docs>
+
+| Routes | Rôle |
+|---|---|
+| `/admin/invitations`, `/admin/membres` | administration (administrateur doublement vérifié) |
+| `/invitations/verifier`, `/invitations/accepter` | pages publiques du lien d'invitation (24 h) |
+| `/crm/entreprises`, `/crm/contacts`, `/crm/opportunites`, `/crm/activites`, `/crm/pipeline` | CRM, filtré par la base selon le rôle |
+| `/crm/produits`, `/crm/etapes` | référentiels |
+
+Base de données locale : voir `supabase/README.md`.
 
 ## Sécurité
 
