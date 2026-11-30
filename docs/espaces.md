@@ -21,3 +21,42 @@ Les droits se règlent par rôle et par sous-espace. TRIX est accessible depuis 
 | 13 | Administration | Membres et invitations · Rôles et droits · Connexions aux outils · Réglages de TRIX · Sécurité · Paramètres de l'entreprise |
 
 Produits : Ordivex, SmartSchool, BoutikFlow, N'ma Restaurant, Nobilis X.
+
+## Ce que TRIX fait dans chaque espace (dossier d'origine, section 5)
+
+Ces listes servent de base aux règles du serveur. **La décision D5 prime** : les envois « moyens »
+(ex. relance d'un prospect connu avec un modèle approuvé) partent seuls, avec délai d'annulation.
+
+| Espace | TRIX fait seul | Soumis à validation | Jamais |
+|---|---|---|---|
+| Tableau de bord | chiffres en direct, écarts de trajectoire, rapport du matin, retards | envoyer un rapport hors de l'équipe | modifier un chiffre de vente sans trace |
+| Prospection | importer depuis Sheets, doublons, classer (produit, ville, intérêt), brouillons, détecter les réponses, planifier les relances J+2/J+5/J+10 | premier message, lancer une séquence complète | contacter sans accord ou après refus ; envoi de masse sans validation |
+| Ventes et CRM | créer/mettre à jour les fiches, prévision pondérée, opportunités dormantes, lier mails et rendez-vous, exporter vers Sheets | changer l'étape d'une grosse opportunité, fusionner deux fiches | supprimer définitivement une fiche |
+| Clients et support | questions fréquentes, ouvrir et classer les demandes, résumer, mesurer les délais | prix spéciaux, contrats, litiges ; transmettre à un humain | promettre remise ou remboursement ; donner les infos d'un client à un autre |
+| Réunions et agenda | créneaux libres, liens, ordre du jour, rappels internes, résumé de compte rendu et tâches | inviter des clients, déplacer/annuler un rendez-vous client | prétendre assister à une réunion |
+| Facturation | soldes, impayés et retards, brouillon de facture, classer les pièces, point de trésorerie | envoyer une facture, relancer un impayé, plan de paiement | encaisser, rembourser, transférer ; modifier un montant facturé sans la Finance |
+| Équipe et tâches | tâches depuis réunion ou mail, échéances, charge par membre, blocages | affecter une tâche à un autre membre | supprimer les tâches d'un autre |
+| Documents | classer, retrouver, rédiger des projets, répondre à partir des documents | partager hors de l'entreprise, publier un contrat | supprimer définitivement, rendre public |
+| Marketing | idées, légendes et scripts, calendrier éditorial, statistiques | publier, lancer une campagne e-mail | publier sans validation ; écrire sans consentement |
+| Technique | erreurs fréquentes, résumé des issues, rapport technique | créer une issue ou une pull request | déployer en production, modifier seul la branche principale |
+
+## Outils connectés par phase
+
+| Phase | Outils |
+|---|---|
+| 1 · Socle | Gmail, Google Agenda, Sheets, Drive, Docs |
+| 2 · Prospection et support | WhatsApp, Zoom, Notion, Trello, Typeform |
+| 3 · Marketing et technique | Facebook, Instagram, TikTok, YouTube, Mailchimp, GitHub, Sentry, FedaPay (outil personnalisé) |
+| Plus tard | HubSpot, Zendesk |
+| Écartés | Stripe, PayPal, Coinbase, QuickBooks, Xero, Jira, Linear, Postman, Telegram |
+
+Connexion d'entreprise (faite par l'administrateur, ex. WhatsApp Business, Notion) ou personnelle
+(chaque membre, ex. son Gmail et son agenda).
+
+## États et niveaux
+
+- États d'un outil : non connecté · connexion en cours · actif · à reconnecter · erreur · en pause.
+- Niveaux de notification : Info · À valider · Urgent · Erreur. Heures calmes (sauf Urgent),
+  regroupement, escalade, préférences par membre.
+- Alertes CRM : aucun contact depuis 7 jours · devis sans réponse depuis 3 jours · impayé de plus de
+  15 jours · rendez-vous sans compte rendu.
