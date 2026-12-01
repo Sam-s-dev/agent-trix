@@ -31,6 +31,7 @@ CHAMPS_ACTION = (
     "status,recipients,external_trigger,execute_after,expires_at,decided_by,decided_at,"
     "decision_comment,attempts,executed_at,error,created_at,updated_at"
 )
+CHAMPS_ACTION_RESULTAT = CHAMPS_ACTION + ",result"
 
 
 class ActionRefusee(Exception):
@@ -250,6 +251,21 @@ def proposer_action(
 
 
 # ------------------------------------------------------------------------------- exécuter
+def _taille(valeur: Any) -> int:
+    return len(json.dumps(valeur, ensure_ascii=False, default=str).encode("utf-8"))
+
+
+def reduire(valeur: Any, texte_max: int = 2000, liste_max: int = 20) -> Any:
+    """Garde la structure d'un gros résultat en raccourcissant les textes et les listes."""
+    if isinstance(valeur, str):
+        return valeur if len(valeur) <= texte_max else valeur[:texte_max] + " […]"
+    if isinstance(valeur, dict):
+        return {k: reduire(v, texte_max, liste_max) for k, v in valeur.items()}
+    if isinstance(valeur, list):
+        return [reduire(v, texte_max, liste_max) for v in valeur[:liste_max]]
+    return valeur
+
+
 def executer_action(sb: Supabase, action_id: str) -> str:
     """Exécute une action si la base l'autorise. Renvoie le statut final ou la raison du refus."""
     autorisation = sb.system.rpc("commencer_execution", {"p_action_id": action_id})
@@ -301,11 +317,10 @@ def executer_action(sb: Supabase, action_id: str) -> str:
                 "p_reessayer": False,
             },
         )
-    if (
-        len(json.dumps(resultat, ensure_ascii=False, default=str).encode("utf-8"))
-        > TAILLE_MAX_RESULTAT
-    ):
-        resultat = {"resume": "résultat volumineux non conservé", "cles": sorted(resultat)[:20]}
+    if _taille(resultat) > TAILLE_MAX_RESULTAT:
+        resultat = reduire(resultat)
+        if _taille(resultat) > TAILLE_MAX_RESULTAT:
+            resultat = {"resume": "résultat volumineux non conservé", "cles": sorted(resultat)[:20]}
     return sb.system.rpc(
         "terminer_execution", {"p_action_id": action_id, "p_succes": True, "p_resultat": resultat}
     )

@@ -36,6 +36,7 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 | `/approbations` | décisions : approuver (avec modification possible), refuser |
 | `/notifications`, `/journal`, `/journal/verifier` | alertes ; journal d'audit et vérification de sa chaîne |
 | `/admin/trix/pause`, `/admin/trix/reglages` | bouton pause, délais et plafonds |
+| `/trix/conversations`, `/trix/conversations/{id}/messages`, `/trix/conversations/{id}/archiver` | parler à TRIX (conversations privées, plafond de messages par heure) |
 | `/integrations`, `/admin/integrations/gmail/connecter`, `/admin/integrations/gmail/actualiser` | connexions aux outils via Composio (Gmail d'entreprise) |
 
 Tâche de fond (actions dues, rappels, escalades, expirations) : `uv run python -m app.worker`

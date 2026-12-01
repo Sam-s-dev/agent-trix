@@ -343,6 +343,7 @@ class Reglages(BaseModel):
     rappel_approbation_heures: int
     escalade_approbation_heures: int
     expiration_approbation_heures: int
+    ia_messages_membre_heure: int
 
 
 class ReglagesModification(BaseModel):
@@ -354,6 +355,7 @@ class ReglagesModification(BaseModel):
     rappel_approbation_heures: int | None = Field(default=None, ge=1, le=23)
     escalade_approbation_heures: int | None = Field(default=None, ge=1, le=23)
     expiration_approbation_heures: int | None = Field(default=None, ge=1, le=24)
+    ia_messages_membre_heure: int | None = Field(default=None, ge=0, le=1000)
 
 
 class Pause(BaseModel):

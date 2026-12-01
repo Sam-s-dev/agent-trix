@@ -50,7 +50,8 @@ automatique ; la colonne « Test » est remplie au fur et à mesure des étapes.
 | P18 | Suspension/retrait : accès aux données coupé par la RLS **et** sessions coupées (blocage Supabase Auth) ; retrait définitif | ancien membre | API + base | ✅ étape 2 |
 | P20 | CRM : un commercial ne voit et ne modifie que ses contacts et opportunités, ne réattribue pas, ne rattache pas au contact d'un autre ; historique des activités non modifiable ; un membre ne peut pas se faire passer pour TRIX ; consentement justifié et daté par la base | dépassement de rôle, fraude, envoi sans accord | base (RLS, triggers) | ✅ étape 3 (39 tests pgTAP + parcours API) |
 | P19 | Clé secrète Supabase limitée aux tâches système listées dans `api/app/core/supabase.py` | abus de privilège | API | ✅ étape 2 (revue de code) |
-| P12 | Contenu externe encadré comme donnée dans les consignes du modèle | injection | agent | étape 6 |
+| P12 | Injection par contenu externe : (1) chaque mail analysé un par un par un détecteur de manipulation (Llama Prompt Guard 2) et retiré au-delà du seuil ; (2) contenu présenté au modèle comme une donnée encadrée `<donnee>` que le texte ne peut pas fermer ; (3) conversation marquée « contenu externe lu » pour toujours (base) ⇒ envois jamais « petits » ; (4) le modèle ne voit qu'une liste blanche d'outils et de champs (ni pièce jointe, ni expéditeur, ni copie cachée), arguments validés par le serveur ; (5) toute action passe par le classement, la pause et l'approbation ; (6) au plus 4 étapes par message | injection, erreur IA | agent + base | ✅ étape 6 (`test_trix_securite.py`, `test_integration_trix.py`, pgTAP 07) + essai réel avec Groq : mail piégé isolé, rien envoyé |
+| P21 | Conversations privées (même l'administrateur ne les lit pas), messages en ajout seul écrits par le serveur seulement (un membre ne peut pas fabriquer un message de TRIX), plafond de messages par membre et par heure ; l'adresse du membre n'est pas transmise au modèle | fuite, falsification, abus | base + API | ✅ étape 6 |
 | P13 | En-têtes de sécurité HTTP, CORS strict, hôtes autorisés, docs API masquées en prod | attaques web | API | étape 0 |
 | P14 | Secrets typés (jamais affichés), validés au démarrage | fuite | API | étape 0 |
 
@@ -58,5 +59,7 @@ automatique ; la colonne « Test » est remplie au fur et à mesure des étapes.
 
 | Risque | Raison | À revoir |
 |---|---|---|
-| Offre gratuite Groq : limites de débit et politique de données à vérifier | choix de départ (D6) | avant d'envoyer des données réelles de clients au modèle |
+| Offre gratuite Groq : limites de débit (8 000 jetons/minute) et politique de données à vérifier | choix de départ (D6) | avant d'envoyer des données réelles de clients au modèle |
+| Envois proposés par TRIX toujours « grands » (approbation) | pas encore de modèles de messages approuvés ni de vérification serveur du fil Gmail | étape des modèles de messages |
+| Détecteur de manipulation indisponible ⇒ contenu transmis avec une mention « prudence » | les règles du serveur (classement, approbation) restent la vraie barrière | si des abus sont constatés |
 | Autorisation Gmail large via Composio | dépend de Composio | étape 5 : application Google à droits limités ou adresse dédiée |

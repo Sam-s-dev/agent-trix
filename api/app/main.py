@@ -11,8 +11,9 @@ from app.core.config import Settings, get_settings
 from app.core.mailer import EnvoiImpossible
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.supabase import SupabaseIndisponible
+from app.ia.modele import ModeleIndisponible
 from app.integrations.composio_client import ErreurOutil
-from app.routes import admin, crm, health, integrations, invitations, trix
+from app.routes import admin, conversations, crm, health, integrations, invitations, trix
 
 log = logging.getLogger("trix")
 
@@ -55,11 +56,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={"detail": "Service momentanément indisponible. Réessayez dans un instant."},
         )
 
+    @app.exception_handler(ModeleIndisponible)
+    async def _modele_indisponible(_: Request, exc: Exception) -> JSONResponse:
+        log.error("Modèle IA indisponible : %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "TRIX est momentanément indisponible. Réessayez dans un instant."},
+        )
+
     app.include_router(health.router)
     app.include_router(admin.router)
     app.include_router(invitations.router)
     app.include_router(crm.router)
     app.include_router(trix.router)
+    app.include_router(conversations.router)
     app.include_router(integrations.router)
     return app
 

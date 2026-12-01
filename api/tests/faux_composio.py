@@ -10,6 +10,10 @@ class FauxComposio:
         self.appels: list[tuple[str, dict[str, Any], str]] = []
         self.etat = "actif"
         self.expiree = False
+        # Ce que « contient » la boîte (modifiable par un test, ex. un mail piégé).
+        self.boite: dict[str, Any] = {
+            "messages": [{"messageId": "18c0ffee", "subject": "Demande de démo"}]
+        }
 
     def auth_config(self, toolkit: str) -> str:
         return f"ac_test_{toolkit}"
@@ -31,4 +35,4 @@ class FauxComposio:
             raise ErreurOutil("Connected account expired", connexion_expiree=True)
         if outil == "GMAIL_GET_PROFILE":
             return {"emailAddress": "boite.entreprise@exemple.gn"}
-        return {"messages": [{"messageId": "18c0ffee", "subject": "Demande de démo"}]}
+        return self.boite

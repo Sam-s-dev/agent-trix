@@ -10,7 +10,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,7 +68,13 @@ class Settings(BaseSettings):
 
     # Modèle IA (étape 6) — derrière une couche d'adaptation, Groq au départ (décision D6)
     ai_provider: AIProvider = AIProvider.GROQ
-    ai_model: str | None = None
+    ai_model: str = Field(default="openai/gpt-oss-120b", min_length=1)
+    # Utilisé si le modèle principal ne répond pas (quota, panne).
+    ai_model_secours: str | None = "openai/gpt-oss-20b"
+    # Détecteur de tentatives de manipulation, appliqué aux contenus externes (mails…).
+    ai_model_garde: str | None = "meta-llama/llama-prompt-guard-2-86m"
+    # Au-delà de ce score, un contenu externe est retiré avant que TRIX ne le lise.
+    seuil_manipulation: float = 0.5
     groq_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
 
