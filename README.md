@@ -46,6 +46,18 @@ mails importants des contacts du CRM) : `uv run python -m app.worker`
 
 Base de données locale : voir `supabase/README.md`.
 
+## Démarrer l'application web (développement)
+
+```bash
+cd web
+cp .env.example .env.local   # clé PUBLIQUE uniquement (publishable)
+npm install
+npm run dev                  # http://localhost:5173
+```
+
+Charte graphique n° 1 (blanc et bleu) : `web/src/styles/theme.css`. Police, icônes (Hugeicons) et
+logos des outils sont servis localement : la page ne contacte aucun site extérieur.
+
 ## Sécurité
 
 Lire `docs/securite/modele-de-menaces.md` avant toute contribution. Aucun secret dans le code.

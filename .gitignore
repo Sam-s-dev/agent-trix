@@ -13,6 +13,8 @@ service-account*.json
 # --- Documents internes (spécification d'origine) : hors dépôt ---
 agent.txt
 *.pdf
+# Image d'origine déposée à la racine (la copie utilisée est dans web/src/assets)
+/e4e5e6c2ca7f6a95789b90c06fde5e4d.jpg
 
 # --- Python ---
 __pycache__/

@@ -1,0 +1,58 @@
+/* Charte graphique n° 1 · Blanc et bleu hologramme (validée le 2026-12-02). */
+:root {
+  --blanc: #ffffff;
+  --surface: #f7f9fc;
+  --texte: #0f172a;
+  --texte-doux: #475569;
+  --texte-discret: #64748b;
+  --primaire: #1d4ed8;
+  --primaire-survol: #1e40af;
+  --accent: #38bdf8;
+  --bordure: #e2e8f0;
+  --succes: #16a34a;
+  --alerte: #d97706;
+  --danger: #dc2626;
+  --danger-fond: #fef2f2;
+
+  --rayon: 12px;
+  --rayon-grand: 24px;
+  --ombre: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px rgb(15 23 42 / 0.06);
+  --focus: 0 0 0 4px rgb(29 78 216 / 0.15);
+  --police: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--blanc);
+  color: var(--texte);
+  font-family: var(--police);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  min-height: 100%;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.visuellement-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
