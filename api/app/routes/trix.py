@@ -262,6 +262,20 @@ def notifications(
     return [NotificationVue(**ligne) for ligne in lignes]
 
 
+@router.post("/notifications/tout-lire")
+def tout_lire(membre: Membre, sb: SB) -> dict[str, int]:
+    """Marque toutes MES notifications non lues comme lues (la base filtre au membre)."""
+    try:
+        lignes = sb.as_user(membre.jeton).update(
+            "notifications",
+            {"read_at": "is.null", "select": "id"},
+            {"read_at": datetime.now().astimezone().isoformat()},
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+    return {"marquees": len(lignes)}
+
+
 @router.post("/notifications/{ident}/lue")
 def marquer_lue(ident: UUID, membre: Membre, sb: SB) -> NotificationVue:
     try:

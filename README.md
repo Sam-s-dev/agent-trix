@@ -28,13 +28,14 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 
 | Routes | Rôle |
 |---|---|
+| `/moi`, `/moi/navigation`, `/moi/tableau-de-bord` | profil ; barre latérale (13 espaces et sous-espaces autorisés pour le rôle, tirés des données) ; chiffres et compteurs filtrés par les droits |
 | `/admin/invitations`, `/admin/membres` | administration (administrateur doublement vérifié) |
 | `/invitations/verifier`, `/invitations/accepter` | pages publiques du lien d'invitation (24 h) |
 | `/crm/entreprises`, `/crm/contacts`, `/crm/opportunites`, `/crm/activites`, `/crm/pipeline` | CRM, filtré par la base selon le rôle |
 | `/crm/produits`, `/crm/etapes` | référentiels (ajout, modification, suppression = archivage, restauration) |
 | `/trix/actions` | demander une action à TRIX (en-tête `Idempotency-Key` obligatoire) ; le serveur la classe |
 | `/approbations` | décisions : approuver (avec modification possible), refuser |
-| `/notifications`, `/journal`, `/journal/verifier` | alertes ; journal d'audit et vérification de sa chaîne |
+| `/notifications`, `/notifications/tout-lire`, `/journal`, `/journal/verifier` | alertes ; journal d'audit et vérification de sa chaîne |
 | `/admin/trix/pause`, `/admin/trix/reglages` | bouton pause, délais et plafonds |
 | `/trix/conversations`, `/trix/conversations/{id}/messages`, `/trix/conversations/{id}/archiver` | parler à TRIX (conversations privées, plafond de messages par heure) |
 | `/integrations`, `/admin/integrations/gmail/connecter`, `/admin/integrations/gmail/actualiser` | connexions aux outils via Composio (Gmail d'entreprise) |

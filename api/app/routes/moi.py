@@ -1,0 +1,100 @@
+"""Ce que l'application affiche pour le membre connecté : profil, menu, tableau de bord.
+
+Tout est calculé par la base avec le jeton du membre : le menu ne contient que les espaces et
+sous-espaces autorisés pour son rôle, et chaque chiffre du tableau de bord est filtré par la RLS.
+"""
+
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+
+from app.core.auth import MembreConnecte, membre_connecte
+from app.core.erreurs import ROLE_INSUFFISANT, http_depuis_base
+from app.core.supabase import ErreurBase, Supabase, get_supabase
+
+router = APIRouter(prefix="/moi", tags=["moi : profil, menu, tableau de bord"])
+
+Membre = Annotated[MembreConnecte, Depends(membre_connecte)]
+SB = Annotated[Supabase, Depends(get_supabase)]
+Acces = Literal["lecture", "limite", "total", "aucun"]
+
+
+class Role(BaseModel):
+    id: str
+    name: str
+    mfa_required: bool
+
+
+class Profil(BaseModel):
+    id: UUID
+    email: str
+    full_name: str
+    role: Role
+
+
+class SousEspace(BaseModel):
+    id: str
+    nom: str
+    acces: Acces
+
+
+class Espace(BaseModel):
+    id: str
+    nom: str
+    acces: Acces  # « aucun » possible si seul un sous-espace est ouvert à ce rôle
+    sous_espaces: list[SousEspace]
+
+
+class EtapePipeline(BaseModel):
+    etape: str
+    nom: str
+    nombre: int
+    montant_gnf: int
+    montant_pondere_gnf: int
+
+
+class TableauDeBord(BaseModel):
+    approbations_a_decider: int
+    notifications_non_lues: int
+    connexions_a_reparer: int
+    trix_en_pause: bool
+    mes_actions_7_jours: dict[str, int]
+    pipeline: list[EtapePipeline] | None  # absent si le rôle n'a pas accès aux ventes
+    badges: dict[str, int]  # compteurs à afficher à côté des espaces du menu
+
+
+def _rpc(sb: Supabase, membre: MembreConnecte, fonction: str) -> Any:
+    try:
+        return sb.as_user(membre.jeton).rpc(fonction, {})
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+
+
+@router.get("")
+def profil(membre: Membre, sb: SB) -> Profil:
+    try:
+        lignes = sb.as_user(membre.jeton).select(
+            "members",
+            {
+                "select": "id,email,full_name,role:roles(id,name,mfa_required)",
+                "id": f"eq.{membre.id}",
+            },
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+    if not lignes or not lignes[0].get("role"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, ROLE_INSUFFISANT)
+    return Profil(**lignes[0])
+
+
+@router.get("/navigation")
+def navigation(membre: Membre, sb: SB) -> list[Espace]:
+    """La barre latérale : grands espaces et sous-espaces autorisés, dans l'ordre."""
+    return [Espace(**e) for e in _rpc(sb, membre, "ma_navigation")]
+
+
+@router.get("/tableau-de-bord")
+def tableau_de_bord(membre: Membre, sb: SB) -> TableauDeBord:
+    return TableauDeBord(**_rpc(sb, membre, "mon_tableau_de_bord"))
