@@ -69,8 +69,14 @@ def test_parcours_approbation(api, equipe):  # noqa: F811
     assert action["recipients"] == [email]
 
     # 2. Le responsable la voit et est prévenu ; l'autre commercial ne la voit pas.
-    assert action["id"] in [a["id"] for a in api.get("/approbations", headers=h(resp)).json()]
-    assert action["id"] not in [a["id"] for a in api.get("/approbations", headers=h(com2)).json()]
+    # (liste des plus récentes : indépendant des demandes laissées par d'anciens passages)
+    def visibles(jeton: str) -> list[str]:
+        params = {"statut": "en_attente", "limite": 200}
+        return [a["id"] for a in api.get("/trix/actions", headers=h(jeton), params=params).json()]
+
+    assert action["id"] in visibles(resp)
+    assert action["id"] not in visibles(com2)
+    assert api.get("/approbations", headers=h(resp)).status_code == 200
     notifs = api.get("/notifications", headers=h(resp), params={"non_lues": True}).json()
     notif = next(n for n in notifs if n["action_id"] == action["id"])
     assert notif["level"] == "a_valider"

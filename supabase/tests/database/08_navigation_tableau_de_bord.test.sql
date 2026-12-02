@@ -45,6 +45,8 @@ select is((select sum(jsonb_array_length(e -> 'sous_espaces'))::int from nav, js
           (select count(*)::int from public.sub_spaces ss join public.spaces s on s.id = ss.space_id
             where ss.archived_at is null and s.archived_at is null),
           'administrateur : tous les sous-espaces');
+select is((select count(*)::int from nav, jsonb_array_elements(menu) e where role = 'admin' and e ->> 'icone' is null), 0,
+          'chaque espace du menu a son icône');
 select ok((select jsonb_array_length(menu) from nav where role = 'commercial')
           < (select jsonb_array_length(menu) from nav where role = 'admin'),
           'commercial : moins d''espaces que l''administrateur');

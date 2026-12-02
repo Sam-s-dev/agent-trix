@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     # Développement derrière un proxy/antivirus : utiliser les certificats du système.
     certificats_systeme: bool = False
 
+    # Premier administrateur, créé par `uv run python -m app.creer_admin` (jamais dans le code).
+    # Après création, la ligne du mot de passe peut être retirée de .env.
+    premier_admin_email: str | None = None
+    premier_admin_nom: str = "Administrateur"
+    premier_admin_mot_de_passe: SecretStr | None = None
+
     # Modèle IA (étape 6) — derrière une couche d'adaptation, Groq au départ (décision D6)
     ai_provider: AIProvider = AIProvider.GROQ
     ai_model: str = Field(default="openai/gpt-oss-120b", min_length=1)

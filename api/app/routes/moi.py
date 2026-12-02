@@ -43,6 +43,7 @@ class SousEspace(BaseModel):
 class Espace(BaseModel):
     id: str
     nom: str
+    icone: str  # nom d'une icône Hugeicons, défini dans les données
     acces: Acces  # « aucun » possible si seul un sous-espace est ouvert à ce rôle
     sous_espaces: list[SousEspace]
 

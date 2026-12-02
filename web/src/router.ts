@@ -11,7 +11,18 @@ export const router = createRouter({
       component: () => import("@/views/Connexion.vue"),
       meta: { public: true },
     },
-    { path: "/", name: "accueil", component: () => import("@/views/Accueil.vue") },
+    {
+      path: "/",
+      component: () => import("@/layouts/EspaceTravail.vue"),
+      children: [
+        { path: "", name: "accueil", component: () => import("@/views/TableauDeBord.vue") },
+        {
+          path: "espace/:espace/:sous",
+          name: "sous-espace",
+          component: () => import("@/views/SousEspace.vue"),
+        },
+      ],
+    },
     { path: "/:chemin(.*)*", redirect: "/" },
   ],
 });

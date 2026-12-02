@@ -34,6 +34,40 @@ export async function api<T>(chemin: string, options: RequestInit = {}): Promise
   return reponse.json() as Promise<T>;
 }
 
+export type Acces = "lecture" | "limite" | "total" | "aucun";
+
+export interface SousEspace {
+  id: string;
+  nom: string;
+  acces: Acces;
+}
+
+export interface Espace {
+  id: string;
+  nom: string;
+  icone: string;
+  acces: Acces;
+  sous_espaces: SousEspace[];
+}
+
+export interface EtapePipeline {
+  etape: string;
+  nom: string;
+  nombre: number;
+  montant_gnf: number;
+  montant_pondere_gnf: number;
+}
+
+export interface TableauDeBord {
+  approbations_a_decider: number;
+  notifications_non_lues: number;
+  connexions_a_reparer: number;
+  trix_en_pause: boolean;
+  mes_actions_7_jours: Record<string, number>;
+  pipeline: EtapePipeline[] | null;
+  badges: Record<string, number>;
+}
+
 export interface Profil {
   id: string;
   email: string;

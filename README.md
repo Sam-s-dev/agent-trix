@@ -41,6 +41,9 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 | `/trix/conversations`, `/trix/conversations/{id}/messages`, `/trix/conversations/{id}/archiver` | parler à TRIX (conversations privées, plafond de messages par heure) |
 | `/integrations`, `/admin/integrations/{outil}/connecter`, `/admin/integrations/{outil}/actualiser` | connexions aux outils via Composio (Gmail, Google Agenda, Drive, Docs, Sheets d'entreprise : `{outil}` = `gmail`, `googlecalendar`, `googledrive`, `googledocs`, `googlesheets`) |
 
+Premier administrateur (identifiants lus dans `api/.env`, jamais dans le code) :
+`uv run python -m app.creer_admin` — sans effet si le compte existe déjà.
+
 Tâche de fond (actions dues, rappels, escalades, expirations ; surveillance : résumé du matin,
 mails importants des contacts du CRM) : `uv run python -m app.worker`
 
