@@ -41,7 +41,8 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 | `/trix/conversations`, `/trix/conversations/{id}/messages`, `/trix/conversations/{id}/archiver` | parler à TRIX (conversations privées, plafond de messages par heure) |
 | `/integrations`, `/admin/integrations/{outil}/connecter`, `/admin/integrations/{outil}/actualiser` | connexions aux outils via Composio (Gmail, Google Agenda, Drive, Docs, Sheets d'entreprise : `{outil}` = `gmail`, `googlecalendar`, `googledrive`, `googledocs`, `googlesheets`) |
 
-Tâche de fond (actions dues, rappels, escalades, expirations) : `uv run python -m app.worker`
+Tâche de fond (actions dues, rappels, escalades, expirations ; surveillance : résumé du matin,
+mails importants des contacts du CRM) : `uv run python -m app.worker`
 
 Base de données locale : voir `supabase/README.md`.
 

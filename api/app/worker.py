@@ -1,5 +1,6 @@
-"""Tâche de fond de TRIX : exécute les actions dues (après délai ou approbation) et traite les
-rappels, escalades et expirations. Lancement : `uv run python -m app.worker`.
+"""Tâche de fond de TRIX : exécute les actions dues (après délai ou approbation), traite les
+rappels, escalades et expirations, et surveille (résumé du matin, mails importants).
+Lancement : `uv run python -m app.worker`.
 """
 
 import logging
@@ -7,6 +8,7 @@ import signal
 import threading
 
 from app.agent.service import traiter_file
+from app.agent.surveillance import surveiller
 from app.core.supabase import SupabaseIndisponible, get_supabase
 
 INTERVALLE_SECONDES = 30
@@ -21,9 +23,13 @@ def main() -> None:
     log.info("Tâche de fond démarrée (toutes les %s s).", INTERVALLE_SECONDES)
     while not arret.is_set():
         try:
-            bilan = traiter_file(get_supabase())
+            sb = get_supabase()
+            bilan = traiter_file(sb)
             if bilan.get("traitees"):
                 log.info("Bilan : %s", bilan)
+            veille = surveiller(sb)
+            if any(v for k, v in veille.items() if k != "pause"):
+                log.info("Surveillance : %s", veille)
         except SupabaseIndisponible as exc:
             log.error("Supabase indisponible : %s", exc)
         arret.wait(INTERVALLE_SECONDES)

@@ -358,6 +358,9 @@ class Reglages(BaseModel):
     escalade_approbation_heures: int
     expiration_approbation_heures: int
     ia_messages_membre_heure: int
+    resume_quotidien_heure: int
+    relance_jours: int
+    surveillance_mails: bool
 
 
 class ReglagesModification(BaseModel):
@@ -370,6 +373,10 @@ class ReglagesModification(BaseModel):
     escalade_approbation_heures: int | None = Field(default=None, ge=1, le=23)
     expiration_approbation_heures: int | None = Field(default=None, ge=1, le=24)
     ia_messages_membre_heure: int | None = Field(default=None, ge=0, le=1000)
+    # Heure du résumé du matin (heure de Conakry = GMT), jours avant de signaler une relance.
+    resume_quotidien_heure: int | None = Field(default=None, ge=0, le=23)
+    relance_jours: int | None = Field(default=None, ge=1, le=90)
+    surveillance_mails: bool | None = None
 
 
 class Pause(BaseModel):

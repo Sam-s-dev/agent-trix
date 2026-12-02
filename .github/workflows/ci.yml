@@ -42,7 +42,7 @@ jobs:
         working-directory: api
         run: |
           uv sync --locked
-          uv run pytest tests/test_integration_invitations.py tests/test_integration_crm.py tests/test_integration_approbations.py tests/test_integration_connexions.py tests/test_integration_trix.py tests/test_integration_moi.py tests/test_integration_modeles.py tests/test_integration_google.py
+          uv run pytest tests/test_integration_invitations.py tests/test_integration_crm.py tests/test_integration_approbations.py tests/test_integration_connexions.py tests/test_integration_trix.py tests/test_integration_moi.py tests/test_integration_modeles.py tests/test_integration_google.py tests/test_integration_surveillance.py
 
   api:
     name: API (lint, sécurité, tests, dépendances)

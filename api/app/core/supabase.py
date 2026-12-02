@@ -4,7 +4,12 @@ Deux façons d'appeler, jamais mélangées :
 - `as_user(jeton)` : avec le jeton du membre connecté → les règles RLS s'appliquent (règle d'or) ;
 - `system` : avec la clé secrète → réservé aux tâches système explicitement listées ici :
     1. vérifier et accepter une invitation (la personne n'a pas encore de compte) ;
-    2. créer le compte d'un invité, bloquer/débloquer la connexion d'un membre.
+    2. créer le compte d'un invité, bloquer/débloquer la connexion d'un membre ;
+    3. TRIX : enregistrer une action APRÈS classement par le serveur, exécuter les actions
+       autorisées par la base, écrire les messages des conversations (après vérification de
+       propriété avec le jeton du membre) ;
+    4. tâche de fond : file d'actions, rappels et expirations, surveillance (résumé du matin,
+       mails importants : signalements uniquement, jamais d'envoi).
 """
 
 from dataclasses import dataclass
