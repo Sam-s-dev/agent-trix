@@ -13,7 +13,17 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.supabase import SupabaseIndisponible
 from app.ia.modele import ModeleIndisponible
 from app.integrations.composio_client import ErreurOutil
-from app.routes import admin, conversations, crm, health, integrations, invitations, moi, trix
+from app.routes import (
+    admin,
+    conversations,
+    crm,
+    health,
+    integrations,
+    invitations,
+    modeles,
+    moi,
+    trix,
+)
 
 log = logging.getLogger("trix")
 
@@ -71,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(crm.router)
     app.include_router(trix.router)
     app.include_router(conversations.router)
+    app.include_router(modeles.router)
     app.include_router(integrations.router)
     return app
 

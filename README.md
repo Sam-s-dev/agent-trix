@@ -34,6 +34,7 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 | `/crm/entreprises`, `/crm/contacts`, `/crm/opportunites`, `/crm/activites`, `/crm/pipeline` | CRM, filtré par la base selon le rôle |
 | `/crm/produits`, `/crm/etapes` | référentiels (ajout, modification, suppression = archivage, restauration) |
 | `/trix/actions` | demander une action à TRIX (en-tête `Idempotency-Key` obligatoire) ; le serveur la classe |
+| `/modeles`, `/modeles/{id}/approuver`, `/modeles/{id}/envoyer` | modèles de messages : écrire, approuver (quatre yeux), archiver, envoyer à un contact du CRM (« moyen » si tout est en règle) |
 | `/approbations` | décisions : approuver (avec modification possible), refuser |
 | `/notifications`, `/notifications/tout-lire`, `/journal`, `/journal/verifier` | alertes ; journal d'audit et vérification de sa chaîne |
 | `/admin/trix/pause`, `/admin/trix/reglages` | bouton pause, délais et plafonds |
