@@ -67,6 +67,8 @@ def classer(nom_outil: str, ctx: Contexte) -> Classement:
         return Classement("interdit", ["action interdite (ex. suppression définitive)"])
     if not outil.envoi_externe:
         return Classement(outil.niveau_base, [f"niveau prévu pour cet outil : {outil.niveau_base}"])
+    if outil.envoi_si_destinataires and not ctx.destinataires:
+        return Classement(outil.niveau_base, ["aucun destinataire : reste interne"])
 
     refus = [d.adresse for d in ctx.destinataires if d.consentement == "non"]
     if refus:

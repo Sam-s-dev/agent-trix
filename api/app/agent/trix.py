@@ -41,7 +41,7 @@ CONTENU_RETIRE = (
 )
 
 PROMPT_SYSTEME = """Tu es TRIX, l'assistant de l'équipe TRILLIONX. Tu aides {nom} dans l'espace \
-« {espace} ». Nous sommes le {date}.
+« {espace} ». Nous sommes le {date} ; fuseau horaire de l'entreprise : {fuseau} (GMT).
 
 Ta façon de travailler :
 - Réponds en français, clairement et brièvement. Pose une question si la demande est floue.
@@ -66,6 +66,13 @@ _BALISE = re.compile(r"</?\s*donnee[^>]*>", re.IGNORECASE)
 _EMAIL = {"type": "string", "maxLength": 254, "pattern": r"^[^@\s]+@[^@\s]+\.[^@\s]+$"}
 _FIL = {"type": "string", "pattern": r"^[0-9a-fA-F]{6,40}$"}
 _UUID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+_DATE_HEURE = {
+    "type": "string",
+    "pattern": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$",
+    "description": "Date et heure ISO 8601, ex. 2026-12-03T10:00:00",
+}
+_ID_GOOGLE = {"type": "string", "pattern": r"^[A-Za-z0-9_-]{10,100}$"}
+FUSEAU = "Africa/Conakry"
 _RESUME = {
     "type": "string",
     "minLength": 3,
@@ -214,6 +221,116 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
             ),
             "modele",
         ),
+        # --- Google (étape 9) : le serveur impose l'agenda principal et le fuseau horaire.
+        OutilTrix(
+            "GOOGLECALENDAR_EVENTS_LIST",
+            "Liste les événements de l'agenda de l'entreprise sur une période.",
+            _objet(
+                {
+                    "timeMin": _DATE_HEURE,
+                    "timeMax": _DATE_HEURE,
+                    "query": {"type": "string", "maxLength": 100},
+                    "maxResults": {"type": "integer", "minimum": 1, "maximum": 20},
+                    "resume": _RESUME,
+                },
+                ["timeMin", "timeMax", "resume"],
+            ),
+            "action",
+            externe=True,  # titres et descriptions écrits par des personnes extérieures
+            fixes={
+                "calendarId": "primary",
+                "singleEvents": True,
+                "orderBy": "startTime",
+                "timeZone": FUSEAU,
+            },
+        ),
+        OutilTrix(
+            "GOOGLECALENDAR_FIND_FREE_SLOTS",
+            "Trouve les créneaux libres de l'agenda de l'entreprise sur une période.",
+            _objet(
+                {"time_min": _DATE_HEURE, "time_max": _DATE_HEURE, "resume": _RESUME},
+                ["time_min", "time_max", "resume"],
+            ),
+            "action",
+            fixes={"items": ["primary"], "timezone": FUSEAU},
+        ),
+        OutilTrix(
+            "GOOGLECALENDAR_CREATE_EVENT",
+            "Crée un événement dans l'agenda de l'entreprise. Sans invité, il est créé tout de "
+            "suite ; avec des invités (Google leur envoie une invitation), il attend une "
+            "approbation.",
+            _objet(
+                {
+                    "summary": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "start_datetime": _DATE_HEURE,
+                    "event_duration_hour": {"type": "integer", "minimum": 0, "maximum": 12},
+                    "event_duration_minutes": {"type": "integer", "minimum": 0, "maximum": 59},
+                    "description": {"type": "string", "maxLength": 2000},
+                    "attendees": {"type": "array", "maxItems": 10, "items": _EMAIL},
+                    "resume": _RESUME,
+                },
+                ["summary", "start_datetime", "resume"],
+            ),
+            "action",
+            fixes={"calendar_id": "primary", "timezone": FUSEAU},
+        ),
+        OutilTrix(
+            "GOOGLEDRIVE_FIND_FILE",
+            "Cherche des fichiers dans le Drive de l'entreprise (nom, type).",
+            _objet(
+                {
+                    "q": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "Recherche Drive, ex. « name contains 'devis' »",
+                    },
+                    "pageSize": {"type": "integer", "minimum": 1, "maximum": 20},
+                    "resume": _RESUME,
+                },
+                ["resume"],
+            ),
+            "action",
+            externe=True,
+        ),
+        OutilTrix(
+            "GOOGLEDOCS_GET_DOCUMENT_PLAINTEXT",
+            "Lit le texte d'un document Google Docs.",
+            _objet({"document_id": _ID_GOOGLE, "resume": _RESUME}, ["document_id", "resume"]),
+            "action",
+            externe=True,
+        ),
+        OutilTrix(
+            "GOOGLEDOCS_CREATE_DOCUMENT_MARKDOWN",
+            "Crée un nouveau document Google Docs (compte rendu, proposition…) à partir de "
+            "Markdown.",
+            _objet(
+                {
+                    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "markdown_text": {"type": "string", "maxLength": 20000},
+                    "resume": _RESUME,
+                },
+                ["title", "resume"],
+            ),
+            "action",
+        ),
+        OutilTrix(
+            "GOOGLESHEETS_BATCH_GET",
+            "Lit des plages de cellules d'un tableur Google Sheets.",
+            _objet(
+                {
+                    "spreadsheet_id": _ID_GOOGLE,
+                    "ranges": {
+                        "type": "array",
+                        "maxItems": 10,
+                        "items": {"type": "string", "pattern": r"^[^\n]{1,100}$"},
+                    },
+                    "resume": _RESUME,
+                },
+                ["spreadsheet_id", "resume"],
+            ),
+            "action",
+            externe=True,
+        ),
     )
 }
 
@@ -239,20 +356,30 @@ def valider_arguments(outil: OutilTrix, brut: str) -> dict[str, Any]:
         if args.get(nom) in (None, ""):
             raise ArgumentsInvalides(f"champ obligatoire manquant : {nom}")
     for nom, valeur in args.items():
-        regle = schema["properties"][nom]
-        if regle["type"] == "string":
-            if not isinstance(valeur, str):
-                raise ArgumentsInvalides(f"{nom} doit être un texte")
-            if not regle.get("minLength", 0) <= len(valeur) <= regle.get("maxLength", 10_000):
-                raise ArgumentsInvalides(f"{nom} : longueur non autorisée")
-            if "pattern" in regle and not re.fullmatch(regle["pattern"], valeur):
-                raise ArgumentsInvalides(f"{nom} : format invalide")
-        elif regle["type"] == "integer":
-            if isinstance(valeur, bool) or not isinstance(valeur, int):
-                raise ArgumentsInvalides(f"{nom} doit être un nombre entier")
-            if not regle.get("minimum", valeur) <= valeur <= regle.get("maximum", valeur):
-                raise ArgumentsInvalides(f"{nom} : valeur hors limites")
+        _valider_valeur(nom, schema["properties"][nom], valeur)
     return args
+
+
+def _valider_valeur(nom: str, regle: dict[str, Any], valeur: Any) -> None:
+    if regle["type"] == "string":
+        if not isinstance(valeur, str):
+            raise ArgumentsInvalides(f"{nom} doit être un texte")
+        if not regle.get("minLength", 0) <= len(valeur) <= regle.get("maxLength", 10_000):
+            raise ArgumentsInvalides(f"{nom} : longueur non autorisée")
+        if "pattern" in regle and not re.fullmatch(regle["pattern"], valeur):
+            raise ArgumentsInvalides(f"{nom} : format invalide")
+    elif regle["type"] == "integer":
+        if isinstance(valeur, bool) or not isinstance(valeur, int):
+            raise ArgumentsInvalides(f"{nom} doit être un nombre entier")
+        if not regle.get("minimum", valeur) <= valeur <= regle.get("maximum", valeur):
+            raise ArgumentsInvalides(f"{nom} : valeur hors limites")
+    elif regle["type"] == "array":
+        if not isinstance(valeur, list) or len(valeur) > regle.get("maxItems", 20):
+            raise ArgumentsInvalides(f"{nom} : liste invalide ou trop longue")
+        for element in valeur:
+            _valider_valeur(nom, regle["items"], element)
+    else:  # type non prévu dans nos schémas : refus
+        raise ArgumentsInvalides(f"{nom} : type non autorisé")
 
 
 def encadrer(source: str, contenu: str) -> str:
@@ -521,7 +648,8 @@ def discuter(
         "content": PROMPT_SYSTEME.format(
             nom=prenom,
             espace=conversation["space_id"],
-            date=datetime.now(UTC).strftime("%d/%m/%Y"),
+            date=datetime.now(UTC).strftime("%d/%m/%Y, %H:%M"),
+            fuseau=FUSEAU,
         ),
     }
     schemas = [o.schema() for o in OUTILS_TRIX.values()]

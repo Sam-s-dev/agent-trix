@@ -77,8 +77,10 @@ def _connexion_entreprise(sb: Supabase, toolkit: str) -> dict[str, Any]:
 def _executeur_composio(outil: str, toolkit: str) -> Executeur:
     def executer(sb: Supabase, payload: dict[str, Any]) -> dict[str, Any]:
         connexion = _connexion_entreprise(sb, toolkit)
-        # Toujours le compte connecté lui-même (jamais une délégation vers une autre boîte).
-        arguments = {**payload, "user_id": "me"}
+        arguments = dict(payload)
+        if toolkit == "gmail":
+            # Toujours la boîte connectée elle-même (jamais une délégation vers une autre).
+            arguments["user_id"] = "me"
         try:
             donnees = composio_client.get_composio().executer(
                 outil,
@@ -104,13 +106,13 @@ def _executeur_composio(outil: str, toolkit: str) -> Executeur:
     return executer
 
 
-# Tous les outils Gmail autorisés (jamais les interdits : ils n'ont pas d'exécuteur).
+# Tous les outils Composio autorisés (jamais les interdits : ils n'ont pas d'exécuteur).
 EXECUTEURS: dict[str, Executeur] = {
     "trix.test_envoi": _executeur_test,
     **{
-        nom: _executeur_composio(nom, "gmail")
+        nom: _executeur_composio(nom, o.toolkit)
         for nom, o in OUTILS.items()
-        if nom.startswith("GMAIL_") and o.niveau_base != "interdit"
+        if o.toolkit and o.niveau_base != "interdit"
     },
 }
 
@@ -123,7 +125,9 @@ def extraire_destinataires(outil: str, payload: dict[str, Any]) -> list[str]:
         valeur = payload.get(champ)
         if valeur is None:
             continue
-        for brut in valeur if isinstance(valeur, list) else [valeur]:
+        for element in valeur if isinstance(valeur, list) else [valeur]:
+            # Google accepte aussi {"email": "…"} (ex. invités d'un événement).
+            brut = element.get("email") if isinstance(element, dict) else element
             if not isinstance(brut, str):
                 raise ActionRefusee("Destinataire invalide.", 422)
             for morceau in brut.replace(";", ",").split(","):

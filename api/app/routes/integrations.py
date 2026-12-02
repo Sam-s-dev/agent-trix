@@ -25,7 +25,10 @@ router = APIRouter(tags=["connexions aux outils"])
 Membre = Annotated[MembreConnecte, Depends(membre_connecte)]
 SB = Annotated[Supabase, Depends(get_supabase)]
 Composio = Annotated[Connecteur, Depends(get_composio)]
-Toolkit = Annotated[Literal["gmail"], Path()]  # les autres outils arriveront par phases
+# Outils de la phase 1 (les autres arriveront par phases). Chacun a sa connexion d'entreprise.
+Toolkit = Annotated[
+    Literal["gmail", "googlecalendar", "googledrive", "googledocs", "googlesheets"], Path()
+]
 
 CHAMPS = "id,toolkit,kind,member_id,account_email,status,last_error,last_activity_at,updated_at"
 

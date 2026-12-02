@@ -24,6 +24,23 @@ class Outil:
     # il ne fait jamais confiance à une liste fournie à part.
     champs_destinataires: tuple[str, ...] = ()
     description: str = ""
+    # Vrai : l'outil ne touche l'extérieur QUE s'il a des destinataires (ex. un événement
+    # d'agenda sans invité reste interne ; avec des invités, Google leur écrit).
+    envoi_si_destinataires: bool = False
+
+    @property
+    def toolkit(self) -> str | None:
+        return next((tk for prefixe, tk in TOOLKITS.items() if self.nom.startswith(prefixe)), None)
+
+
+# Préfixe du nom d'outil → boîte à outils Composio (une connexion d'entreprise par boîte).
+TOOLKITS = {
+    "GMAIL_": "gmail",
+    "GOOGLECALENDAR_": "googlecalendar",
+    "GOOGLEDRIVE_": "googledrive",
+    "GOOGLEDOCS_": "googledocs",
+    "GOOGLESHEETS_": "googlesheets",
+}
 
 
 # Champs vérifiés dans les schémas Composio (outils Gmail, version 20261125_00) :
@@ -35,6 +52,129 @@ def _gmail(nom: str, niveau: Niveau, **kw) -> tuple[str, Outil]:
     if kw.get("envoi_externe"):
         kw.setdefault("champs_destinataires", _DEST_GMAIL)
     return nom, Outil(nom=nom, niveau_base=niveau, **kw)
+
+
+def _o(nom: str, niveau: Niveau, **kw) -> tuple[str, Outil]:
+    return nom, Outil(nom=nom, niveau_base=niveau, **kw)
+
+
+# Outils Google (étape 9), choisis parmi 261 et vérifiés dans les schémas Composio
+# (version 20261125_00). Champs qui touchent l'extérieur : « attendees » (invitations
+# d'agenda) et « email_address » (partage Drive). Tout le reste de ces boîtes est interdit.
+_GOOGLE: list[tuple[str, Outil]] = [
+    # --- Agenda : lecture → petit
+    *[
+        _o(n, "petit")
+        for n in (
+            "GOOGLECALENDAR_EVENTS_LIST",
+            "GOOGLECALENDAR_EVENTS_GET",
+            "GOOGLECALENDAR_FIND_EVENT",
+            "GOOGLECALENDAR_FIND_FREE_SLOTS",
+            "GOOGLECALENDAR_FREE_BUSY_QUERY",
+            "GOOGLECALENDAR_LIST_CALENDARS",
+            "GOOGLECALENDAR_GET_CURRENT_DATE_TIME",
+        )
+    ],
+    # Événement : sans invité → petit ; avec invités, Google leur écrit → approbation.
+    _o(
+        "GOOGLECALENDAR_CREATE_EVENT",
+        "petit",
+        envoi_externe=True,
+        envoi_si_destinataires=True,
+        champs_destinataires=("attendees",),
+    ),
+    # Modifier un événement existant peut prévenir ses invités → toujours une approbation.
+    _o("GOOGLECALENDAR_PATCH_EVENT", "grand"),
+    _o("GOOGLECALENDAR_UPDATE_EVENT", "grand"),
+    # --- Drive
+    *[
+        _o(n, "petit")
+        for n in (
+            "GOOGLEDRIVE_FIND_FILE",
+            "GOOGLEDRIVE_FIND_FOLDER",
+            "GOOGLEDRIVE_LIST_FILES",
+            "GOOGLEDRIVE_GET_FILE_METADATA",
+            "GOOGLEDRIVE_CREATE_FOLDER",
+            "GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",
+            "GOOGLEDRIVE_COPY_FILE",
+            "GOOGLEDRIVE_MOVE_FILE",
+            "GOOGLEDRIVE_TRASH_FILE",  # corbeille : récupérable
+            "GOOGLEDRIVE_UNTRASH_FILE",
+        )
+    ],
+    # Partager un fichier = donner accès à quelqu'un → toujours une approbation.
+    _o(
+        "GOOGLEDRIVE_CREATE_PERMISSION",
+        "grand",
+        envoi_externe=True,
+        champs_destinataires=("email_address",),
+    ),
+    # --- Docs
+    *[
+        _o(n, "petit")
+        for n in (
+            "GOOGLEDOCS_GET_DOCUMENT_BY_ID",
+            "GOOGLEDOCS_GET_DOCUMENT_PLAINTEXT",
+            "GOOGLEDOCS_SEARCH_DOCUMENTS",
+            "GOOGLEDOCS_CREATE_DOCUMENT",
+            "GOOGLEDOCS_CREATE_DOCUMENT_MARKDOWN",
+            "GOOGLEDOCS_INSERT_TEXT_ACTION",  # ajout seul
+        )
+    ],
+    # Réécrire un document existant → approbation.
+    *[
+        _o(n, "grand")
+        for n in (
+            "GOOGLEDOCS_REPLACE_ALL_TEXT",
+            "GOOGLEDOCS_UPDATE_DOCUMENT_MARKDOWN",
+            "GOOGLEDOCS_UPDATE_EXISTING_DOCUMENT",
+        )
+    ],
+    # --- Sheets
+    *[
+        _o(n, "petit")
+        for n in (
+            "GOOGLESHEETS_BATCH_GET",
+            "GOOGLESHEETS_VALUES_GET",
+            "GOOGLESHEETS_GET_SHEET_NAMES",
+            "GOOGLESHEETS_GET_SPREADSHEET_INFO",
+            "GOOGLESHEETS_SEARCH_SPREADSHEETS",
+            "GOOGLESHEETS_LOOKUP_SPREADSHEET_ROW",
+            "GOOGLESHEETS_CREATE_GOOGLE_SHEET1",
+            "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND",  # ajout de lignes
+            "GOOGLESHEETS_ADD_SHEET",
+        )
+    ],
+    # Écraser des valeurs existantes → approbation.
+    *[
+        _o(n, "grand")
+        for n in (
+            "GOOGLESHEETS_VALUES_UPDATE",
+            "GOOGLESHEETS_UPDATE_VALUES_BATCH",
+            "GOOGLESHEETS_UPSERT_ROWS",
+        )
+    ],
+    # --- Suppressions définitives et effacements → interdit (refus explicite)
+    *[
+        _o(n, "interdit")
+        for n in (
+            "GOOGLECALENDAR_DELETE_EVENT",
+            "GOOGLECALENDAR_CLEAR_CALENDAR",
+            "GOOGLECALENDAR_CALENDARS_DELETE",
+            "GOOGLEDRIVE_DELETE_FILE",
+            "GOOGLEDRIVE_GOOGLE_DRIVE_DELETE_FOLDER_OR_FILE_ACTION",
+            "GOOGLEDRIVE_EMPTY_TRASH",
+            "GOOGLEDRIVE_DELETE_DRIVE",
+            "GOOGLEDOCS_DELETE_CONTENT_RANGE",
+            "GOOGLEDOCS_DELETE_TAB",
+            "GOOGLESHEETS_DELETE_SHEET",
+            "GOOGLESHEETS_DELETE_DIMENSION",
+            "GOOGLESHEETS_CLEAR_VALUES",
+            "GOOGLESHEETS_BATCH_CLEAR_VALUES_BY_DATA_FILTER",
+            "GOOGLESHEETS_SPREADSHEETS_VALUES_BATCH_CLEAR",
+        )
+    ],
+]
 
 
 OUTILS: dict[str, Outil] = dict(
@@ -136,5 +276,6 @@ OUTILS: dict[str, Outil] = dict(
                 "GMAIL_DELETE_THREAD",
             )
         ],
+        *_GOOGLE,
     ]
 )

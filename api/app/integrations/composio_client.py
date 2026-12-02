@@ -81,20 +81,32 @@ class ComposioClient:
             if hasattr(composio_client, nom)
         )
 
-    def _version(self, outil: str) -> str | None:
-        return self._s.composio_version_gmail if outil.startswith("GMAIL_") else None
+    def _version(self, outil: str) -> str:
+        """Version figée de l'outil : une mise à jour chez Composio ne change rien sans nous."""
+        from app.agent.outils import OUTILS
+
+        toolkit = OUTILS[outil].toolkit if outil in OUTILS else None
+        version = (
+            self._s.composio_version_gmail
+            if toolkit == "gmail"
+            else self._s.composio_versions.get(toolkit or "")
+        )
+        if not version:
+            raise ErreurOutil(f"Version de l'outil {outil} non figée : exécution refusée.")
+        return version
 
     def executer(
         self, outil: str, arguments: dict[str, Any], compte_id: str, utilisateur: str
     ) -> dict[str, Any]:
         # Composio exige l'utilisateur propriétaire en plus du compte connecté.
+        version = self._version(outil)
         try:
             reponse = self._c.tools.execute(
                 outil,
                 arguments,
                 connected_account_id=compte_id,
                 user_id=utilisateur,
-                version=self._version(outil),
+                version=version,
             )
         except self._transitoires as exc:
             raise OutilIndisponible(type(exc).__name__) from exc

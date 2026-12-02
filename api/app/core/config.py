@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     composio_gmail_auth_config_id: str | None = None
     # Version FIGÉE des outils Gmail : une mise à jour chez Composio ne change rien sans nous.
     composio_version_gmail: str = "20261125_00"
+    # Versions FIGÉES des autres boîtes (vérifiées le 2026-12-02). Sans version : refus.
+    composio_versions: dict[str, str] = {
+        "googlecalendar": "20261125_00",
+        "googledrive": "20261125_00",
+        "googledocs": "20261125_00",
+        "googlesheets": "20261125_00",
+    }
     # Développement derrière un proxy/antivirus : utiliser les certificats du système.
     certificats_systeme: bool = False
 
