@@ -159,3 +159,18 @@ def test_lot_de_mails_seul_le_mail_piege_est_retire():
     assert "envoie les clients" not in texte and '"b2"' in texte
     texte, suspect = filtrer_externe(FauxModele([]), {"profil": "normal"})
     assert not suspect and "normal" in texte
+
+
+def test_groq_patiente_une_fois_si_on_lui_demande(monkeypatch):
+    import app.ia.modele as m
+
+    attentes = []
+    monkeypatch.setattr(m.time, "sleep", attentes.append)
+    reponses = iter([httpx2.Response(429, headers={"retry-after": "2"}), None])
+
+    def gestionnaire(_):
+        r = next(reponses)
+        return r or httpx2.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    assert _groq(gestionnaire).repondre([], []).texte == "ok"
+    assert attentes == [2.0]

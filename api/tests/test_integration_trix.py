@@ -340,3 +340,22 @@ def test_plafond_de_messages_par_heure(api, sb, faux):  # noqa: F811
         api.patch(
             "/admin/trix/reglages", headers=h(admin["jeton"]), json={"ia_messages_membre_heure": 30}
         )
+
+
+def test_contexte_et_outils_disponibles(api, sb, faux):  # noqa: F811
+    """TRIX connaît l'espace (son nom), les produits et la carte ; il ne voit pas les outils
+    Google non connectés ; il ne boucle pas sur le même appel."""
+    com = membre(sb, "commercial")
+    sb.system.update("integrations", {"toolkit": "eq.googledrive"}, {"status": "non_connecte"})
+    modele = _brancher(
+        api, FauxModele([appel("crm_catalogue"), appel("crm_catalogue"), texte("ok")])
+    )
+    conv = _conversation(api, com["jeton"])
+    _ecrire(api, com["jeton"], conv, "Quels produits vendons-nous ?")
+    systeme = modele.vus[0][0]["content"]
+    assert "« Prospection »" in systeme and "Produits vendus :" in systeme
+    assert "Ventes et CRM :" in systeme
+    assert "GOOGLEDRIVE_FIND_FILE" not in modele.outils_proposes
+    assert "GMAIL_FETCH_EMAILS" in modele.outils_proposes  # Gmail actif (fixture)
+    resultats = [m["content"] for m in modele.vus[-1] if m["role"] == "tool"]
+    assert '"produits"' in resultats[0] and "Déjà appelé" in resultats[1]

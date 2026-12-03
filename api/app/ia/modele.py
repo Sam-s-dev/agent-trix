@@ -13,6 +13,7 @@ Deux usages :
 import json
 import logging
 import ssl
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol
@@ -56,6 +57,15 @@ class ModeleIA(Protocol):
     def score_manipulation(self, texte: str) -> float | None: ...
 
 
+def _attente(r: Any) -> float | None:
+    """Délai demandé par Groq (en-tête retry-after), s'il est court ; sinon None."""
+    try:
+        secondes = float(r.headers.get("retry-after", ""))
+    except ValueError:
+        return None
+    return secondes if 0 < secondes <= 12 else None
+
+
 def decouper(texte: str) -> list[str]:
     morceaux = [
         texte[i : i + TAILLE_MORCEAU_GARDE] for i in range(0, len(texte), TAILLE_MORCEAU_GARDE)
@@ -81,6 +91,12 @@ class Groq:
     def _appel(self, corps: dict[str, Any]) -> dict[str, Any]:
         try:
             r = self._http.post(URL_GROQ, json=corps)
+            # Limite de débit de l'offre gratuite : si Groq indique une courte attente, on
+            # patiente une fois (12 s au plus) avant de basculer sur le modèle de secours.
+            attente = _attente(r)
+            if r.status_code == 429 and attente is not None:
+                time.sleep(attente)
+                r = self._http.post(URL_GROQ, json=corps)
         except httpx2.HTTPError as exc:
             raise ModeleIndisponible(type(exc).__name__) from exc
         if r.status_code == 429 or r.status_code >= 500:

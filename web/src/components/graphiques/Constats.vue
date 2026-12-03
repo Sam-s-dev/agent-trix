@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert02Icon, ChartIncreaseIcon, InformationCircleIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, ChartIncreaseIcon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/vue";
 
 import LogoTrix from "@/components/LogoTrix.vue";
@@ -20,7 +20,7 @@ const ICONES = { positif: ChartIncreaseIcon, alerte: Alert02Icon, info: Informat
         <p>Constats calculés à partir de vos chiffres.</p>
       </div>
       <button type="button" class="btn btn-primaire btn-petit" @click="demanderATrix(demande)">
-        <HugeiconsIcon :icon="SparklesIcon" :size="16" /> Analyse de TRIX
+        Analyse de TRIX
       </button>
     </header>
     <p v-if="!constats.length" class="vide">Pas encore assez de données : les constats apparaîtront avec vos premières opportunités.</p>
