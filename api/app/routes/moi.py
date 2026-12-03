@@ -115,6 +115,19 @@ def navigation(membre: Membre, sb: SB) -> list[Espace]:
     return [Espace(**e) for e in _rpc(sb, membre, "ma_navigation")]
 
 
+@router.get("/analyses-ventes")
+def analyses_ventes(membre: Membre, sb: SB) -> dict[str, Any]:
+    """Indicateurs, entonnoir, tendances et prévisions des ventes, calculés par la base avec les
+    droits du membre (un commercial ne voit que ses opportunités)."""
+    return _rpc(sb, membre, "analyses_ventes")
+
+
+@router.get("/activite-trix")
+def activite_trix(membre: Membre, sb: SB) -> list[dict[str, Any]]:
+    """Activité de TRIX sur 30 jours (exécutées, en attente, refusées ou en échec)."""
+    return _rpc(sb, membre, "activite_trix_30j") or []
+
+
 @router.get("/tableau-de-bord")
 def tableau_de_bord(membre: Membre, sb: SB) -> TableauDeBord:
     return TableauDeBord(**_rpc(sb, membre, "mon_tableau_de_bord"))

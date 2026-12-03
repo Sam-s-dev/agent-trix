@@ -92,3 +92,16 @@ def test_liste_des_roles(api, sb):  # noqa: F811
     roles = api.get("/moi/roles", headers=h(com["jeton"])).json()
     assert {"administrateur", "commercial"} <= {r["id"] for r in roles}
     assert api.get("/moi/roles").status_code == 401
+
+
+def test_analyses_ventes_et_activite(api, sb):  # noqa: F811
+    com = membre(sb, "commercial")
+    r = api.get("/moi/analyses-ventes", headers=h(com["jeton"]))
+    assert r.status_code == 200, r.text
+    analyses = r.json()
+    assert {"kpis", "entonnoir", "gagne_par_mois", "previsions", "top", "a_relancer"} <= set(
+        analyses
+    )
+    assert len(analyses["gagne_par_mois"]) == 12 and analyses["equipe"] is None
+    activite = api.get("/moi/activite-trix", headers=h(com["jeton"])).json()
+    assert len(activite) == 30 and {"executees", "en_attente", "refusees"} <= set(activite[0])

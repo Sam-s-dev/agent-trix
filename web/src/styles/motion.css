@@ -2,9 +2,18 @@
    Tout s'arrête si le système demande de réduire les animations. */
 
 /* --- Apparition en cascade : class="apparait" style="--i: 3" */
+/* « backwards » : une fois terminée, l'animation ne laisse AUCUN style (un filtre résiduel,
+   même nul, aplatirait la 3D des éléments contenus). */
 .apparait {
-  animation: apparaitre var(--lent) var(--sortie) both;
+  animation: apparaitre var(--lent) var(--sortie) backwards;
   animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes apparaitre-plat {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 
 @keyframes apparaitre {

@@ -61,10 +61,10 @@ onMounted(async () => {
 .panneau {
   /* Centre = la taille du robot : l'anneau passe autour de son corps, sous son visage. */
   --x: 57.5%;
-  --y: 46%;
-  --rayon-orbite: clamp(130px, 16vw, 230px);
-  --duree-orbite: 40s;
-  --inclinaison: 72deg;
+  --y: 48%;
+  --rayon-orbite: clamp(130px, 15vw, 215px);
+  --duree-orbite: 36s;
+  --inclinaison: 68deg;
   position: relative;
   height: 100%;
   min-height: 520px;
@@ -89,7 +89,7 @@ onMounted(async () => {
   top: var(--y);
   width: 0;
   height: 0;
-  perspective: 1200px;
+  perspective: 820px; /* profondeur marquée : devant = plus grand, derrière = plus petit */
   z-index: 1;
 }
 
@@ -122,17 +122,6 @@ onMounted(async () => {
 .redresseur {
   transform-style: preserve-3d;
   animation: contre-orbite var(--duree-orbite) linear infinite;
-}
-
-.porteur {
-  animation: entree-orbite 0.9s var(--rebond) both;
-}
-
-@keyframes entree-orbite {
-  from {
-    opacity: 0;
-    transform: rotateZ(var(--angle)) translateX(0) scale(0.2);
-  }
 }
 
 .pastille {

@@ -6,15 +6,16 @@ import {
   ArrowLeft01Icon,
   Cancel01Icon,
   Clock01Icon,
-  Robot01Icon,
   SentIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import LogoTrix from "@/components/LogoTrix.vue";
 import { nomOutil, STATUTS } from "@/lib/actions";
 import { api, ErreurApi } from "@/lib/api";
+import { assistant } from "@/lib/assistant";
 import { ilYa, rendreMarkdown } from "@/lib/format";
 import { json } from "@/lib/requete";
 import { actualiserChiffres, session } from "@/lib/session";
@@ -149,6 +150,18 @@ watch(saisie, async () => {
   }
 });
 
+// Une demande venue d'un écran (ex. « Analyse de TRIX ») : ouvrir et l'envoyer.
+watch(
+  () => assistant.demande,
+  async (demande) => {
+    if (!demande) return;
+    assistant.demande = null;
+    if (!ouvert.value) await ouvrir();
+    vue.value = "discussion";
+    await envoyer(demande);
+  },
+);
+
 function voirMemoire() {
   ouvert.value = false;
   router.push({ name: "sous-espace", params: { espace: "notifications_journal", sous: "noj_preferences" } });
@@ -158,7 +171,8 @@ function voirMemoire() {
 <template>
   <button type="button" class="orbe" :class="{ ouvert }" :aria-label="ouvert ? 'Fermer TRIX' : 'Parler à TRIX'" @click="ouvrir">
     <span class="halo" aria-hidden="true"></span>
-    <HugeiconsIcon :icon="ouvert ? Cancel01Icon : Robot01Icon" :size="26" />
+    <HugeiconsIcon v-if="ouvert" :icon="Cancel01Icon" :size="26" />
+    <LogoTrix v-else :taille="46" rond vivant />
   </button>
 
   <Transition name="panneau">
@@ -167,7 +181,7 @@ function voirMemoire() {
         <button v-if="vue === 'historique'" type="button" class="btn btn-fantome btn-icone" aria-label="Retour" @click="vue = 'discussion'">
           <HugeiconsIcon :icon="ArrowLeft01Icon" :size="18" />
         </button>
-        <span v-else class="avatar-trix"><HugeiconsIcon :icon="Robot01Icon" :size="20" /></span>
+        <LogoTrix v-else :taille="36" vivant />
         <div class="titre">
           <p class="nom">{{ vue === "historique" ? "Vos conversations" : "TRIX" }}</p>
           <p class="sous">{{ vue === "historique" ? "TRIX se souvient de chacune" : courante?.title ?? "Votre assistant TRILLIONX" }}</p>
@@ -194,7 +208,7 @@ function voirMemoire() {
 
         <div v-else key="d" ref="zone" class="discussion">
           <div v-if="!messages.length" class="accueil">
-            <span class="grand-avatar"><HugeiconsIcon :icon="Robot01Icon" :size="34" /></span>
+            <span class="grand-avatar"><LogoTrix :taille="76" vivant /></span>
             <p class="bonjour">Bonjour {{ session.profil?.full_name.split(" ")[0] }}</p>
             <p class="aide">Je lis, je prépare et je vous propose. Les envois importants attendent toujours votre accord.</p>
             <div class="suggestions">
@@ -206,6 +220,7 @@ function voirMemoire() {
             <template v-for="m in messages" :key="m.id">
               <div v-if="m.role === 'membre'" class="bulle moi">{{ m.content }}</div>
               <div v-else-if="m.role === 'trix' && m.content" class="bloc-trix">
+                <LogoTrix :taille="26" rond class="mini" />
                 <div class="bulle trix" :class="{ alerte: m.suspicious }">
                   <p v-if="m.suspicious" class="avertissement"><HugeiconsIcon :icon="Alert02Icon" :size="16" /> Attention</p>
                   <div class="md" v-html="rendreMarkdown(m.content)"></div>
@@ -377,13 +392,9 @@ header {
 .grand-avatar {
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   border-radius: 24px;
-  background: var(--degrade);
-  color: #fff;
-  box-shadow: var(--ombre-bleue);
+  box-shadow: 0 0 0 8px var(--bleu-50), var(--ombre-bleue);
   animation: flotter 4s ease-in-out infinite;
 }
 @keyframes flotter {
@@ -442,10 +453,19 @@ header {
   white-space: pre-wrap;
 }
 .bloc-trix {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: start;
+}
+.bloc-trix > :not(.mini) {
+  grid-column: 2;
+  justify-self: start;
+}
+.mini {
+  grid-row: 1;
+  margin-top: 2px;
 }
 .bulle.trix {
   background: var(--surface-bleue);

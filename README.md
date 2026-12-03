@@ -28,6 +28,7 @@ Vérification : <http://127.0.0.1:8000/health> · Documentation interactive (hor
 
 | Routes | Rôle |
 |---|---|
+| `/moi/analyses-ventes`, `/moi/activite-trix` | tableaux de bord intelligents : indicateurs, entonnoir, tendances, prévisions, activité de TRIX (calculés avec les droits du membre) |
 | `/moi`, `/moi/navigation`, `/moi/tableau-de-bord` | profil ; barre latérale (13 espaces et sous-espaces autorisés pour le rôle, tirés des données) ; chiffres et compteurs filtrés par les droits |
 | `/admin/invitations`, `/admin/membres` | administration (administrateur doublement vérifié) |
 | `/invitations/verifier`, `/invitations/accepter` | pages publiques du lien d'invitation (24 h) |

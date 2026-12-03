@@ -6,6 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/vue";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import LogoTrix from "@/components/LogoTrix.vue";
 import type { Espace } from "@/lib/api";
 import { iconeEspace } from "@/lib/icones";
 import { deconnexion, session } from "@/lib/session";
@@ -59,7 +60,7 @@ async function quitter() {
 <template>
   <nav class="barre" aria-label="Espaces de travail">
     <header class="marque">
-      <span class="monogramme" aria-hidden="true">T</span>
+      <LogoTrix :taille="36" />
       <div>
         <p class="nom">TRIX</p>
         <p class="sous-nom">TRILLIONX</p>

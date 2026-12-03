@@ -16,6 +16,7 @@ import { HugeiconsIcon } from "@hugeicons/vue";
 import { nextTick, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import LogoTrix from "@/components/LogoTrix.vue";
 import OrbiteOutils from "@/components/OrbiteOutils.vue";
 import { api, ErreurApi, type Profil } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -166,9 +167,9 @@ function filtrerCode(e: Event) {
     </div>
 
     <div class="cote-formulaire">
-      <div class="carte">
+      <div class="bloc-connexion">
         <header class="marque">
-          <span class="monogramme" aria-hidden="true">T</span>
+          <LogoTrix :taille="44" />
           <div>
             <p class="nom">TRIX</p>
             <p class="sous-nom">TRILLIONX</p>
@@ -338,26 +339,27 @@ function filtrerCode(e: Event) {
   padding: 32px 24px;
 }
 
-.carte {
+.bloc-connexion {
   width: 100%;
   max-width: 400px;
 }
 
 /* Entrée en cascade : marque, titre, champs, bouton. */
-.carte > *,
-.carte form > * {
-  animation: apparaitre 0.7s var(--sortie) both;
+.bloc-connexion > *,
+.bloc-connexion form > * {
+  animation: apparaitre 0.7s var(--sortie) backwards;
 }
-.carte form > *:nth-child(1) { animation-delay: 80ms; }
-.carte form > *:nth-child(2) { animation-delay: 140ms; }
-.carte form > *:nth-child(3) { animation-delay: 200ms; }
-.carte form > *:nth-child(4) { animation-delay: 260ms; }
-.carte form > *:nth-child(5) { animation-delay: 320ms; }
-.carte form > *:nth-child(6) { animation-delay: 380ms; }
-.carte form > *:nth-child(7) { animation-delay: 440ms; }
+.bloc-connexion form > *:nth-child(1) { animation-delay: 80ms; }
+.bloc-connexion form > *:nth-child(2) { animation-delay: 140ms; }
+.bloc-connexion form > *:nth-child(3) { animation-delay: 200ms; }
+.bloc-connexion form > *:nth-child(4) { animation-delay: 260ms; }
+.bloc-connexion form > *:nth-child(5) { animation-delay: 320ms; }
+.bloc-connexion form > *:nth-child(6) { animation-delay: 380ms; }
+.bloc-connexion form > *:nth-child(7) { animation-delay: 440ms; }
 
 .visuel {
-  animation: apparaitre 0.9s var(--sortie) both;
+  /* sans filtre : un flou, même terminé, aplatirait l'orbite 3D */
+  animation: apparaitre-plat 0.9s var(--sortie) backwards;
 }
 
 .marque {

@@ -141,6 +141,15 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
             "crm",
         ),
         OutilTrix(
+            "crm_analyses",
+            "Analyse complète des ventes : indicateurs (pipeline, pondéré, gagné ce mois et le "
+            "précédent, taux de conversion, panier moyen, cycle de vente), entonnoir par étape, "
+            "chiffre gagné sur 12 mois, prévisions, opportunités à relancer. À utiliser pour "
+            "analyser la performance ou conseiller des priorités.",
+            _objet({}, []),
+            "crm",
+        ),
+        OutilTrix(
             "crm_voir_pipeline",
             "Résumé du pipeline commercial : nombre et montants par étape et par produit.",
             _objet({}, []),
@@ -549,6 +558,8 @@ def _executer_crm(
                 "limit": "10",
             },
         )
+    if nom == "crm_analyses":
+        return db.rpc("analyses_ventes", {})
     if nom == "conversations_rechercher":
         return db.rpc(
             "rechercher_mes_conversations", {"p_recherche": args["recherche"], "p_limite": 8}

@@ -22,6 +22,7 @@ const ActiviteTrix = charge(() => import("./espaces/ActiviteTrix.vue"));
 // Identifiant du sous-espace → écran et ses paramètres.
 const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown> }> = {
   pro_prospects: { ecran: Contacts, props: { cycle: "prospect" } },
+  crm_tableau_de_bord: { ecran: charge(() => import("./espaces/TableauVentes.vue")) },
   crm_contacts: { ecran: Contacts },
   crm_entreprises: { ecran: charge(() => import("./espaces/Entreprises.vue")) },
   crm_opportunites: { ecran: charge(() => import("./espaces/Opportunites.vue")) },

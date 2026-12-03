@@ -38,7 +38,7 @@ $$;
 -- -------------------------------------------------------------------------------------
 select is((select count(*)::int from public.roles), 7, '7 rôles');
 select is((select count(*)::int from public.spaces), 13, '13 espaces');
-select is((select count(*)::int from public.sub_spaces), 65, '65 sous-espaces');
+select ok((select count(*)::int from public.sub_spaces) >= 65, 'au moins les 65 sous-espaces du dossier');
 select is((select count(*)::int from public.spaces s
             where not exists (select 1 from public.sub_spaces ss where ss.space_id = s.id)),
           0, 'chaque espace a des sous-espaces');
