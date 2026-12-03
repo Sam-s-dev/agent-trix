@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.service import ActionRefusee
-from app.agent.trix import CHAMPS_CONVERSATION, discuter
+from app.agent.trix import CHAMPS_CONVERSATION, TITRE_PAR_DEFAUT, discuter
 from app.core.auth import MembreConnecte, membre_connecte
 from app.core.erreurs import ROLE_INSUFFISANT, http_depuis_base
 from app.core.supabase import ErreurBase, Supabase, get_supabase
@@ -23,7 +23,7 @@ SB = Annotated[Supabase, Depends(get_supabase)]
 class NouvelleConversation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     espace: str = Field(pattern=r"^[a-z_]{1,40}$")
-    titre: str = Field(default="Nouvelle conversation", min_length=1, max_length=120)
+    titre: str = Field(default=TITRE_PAR_DEFAUT, min_length=1, max_length=120)
 
 
 class NouveauMessage(BaseModel):
@@ -37,6 +37,8 @@ class ConversationVue(BaseModel):
     title: str
     external_content_read: bool
     archived_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
 
 
 class MessageVue(BaseModel):
@@ -62,6 +64,7 @@ class ReponseTrix(BaseModel):
     reponse: str
     actions: list[ActionResume]
     alerte_manipulation: bool
+    souvenirs: list[str]
 
 
 def _http(exc: ActionRefusee) -> HTTPException:
@@ -129,6 +132,7 @@ def envoyer(
         reponse=resultat.reponse,
         actions=[ActionResume(**a) for a in resultat.actions],
         alerte_manipulation=resultat.alerte_manipulation,
+        souvenirs=resultat.souvenirs,
     )
 
 

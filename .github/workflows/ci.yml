@@ -40,9 +40,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Tests d'intégration de l'API (Supabase réel, TOTP, e-mails, CRM, approbations)
         working-directory: api
+        env:
+          TRIX_TESTS_WORKDIR: "." # en CI, la base principale est neuve à chaque passage
         run: |
           uv sync --locked
-          uv run pytest tests/test_integration_invitations.py tests/test_integration_crm.py tests/test_integration_approbations.py tests/test_integration_connexions.py tests/test_integration_trix.py tests/test_integration_moi.py tests/test_integration_modeles.py tests/test_integration_google.py tests/test_integration_surveillance.py tests/test_integration_creer_admin.py
+          uv run pytest tests/test_integration_invitations.py tests/test_integration_crm.py tests/test_integration_approbations.py tests/test_integration_connexions.py tests/test_integration_trix.py tests/test_integration_moi.py tests/test_integration_modeles.py tests/test_integration_google.py tests/test_integration_surveillance.py tests/test_integration_creer_admin.py tests/test_integration_memoire.py
 
   web:
     name: Application web (types, construction, dépendances)

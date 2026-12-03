@@ -20,8 +20,10 @@ from app.routes import (
     health,
     integrations,
     invitations,
+    memoire,
     modeles,
     moi,
+    public,
     trix,
 )
 
@@ -76,6 +78,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(moi.router)
+    app.include_router(public.router)
+    app.include_router(memoire.router)
     app.include_router(admin.router)
     app.include_router(invitations.router)
     app.include_router(crm.router)

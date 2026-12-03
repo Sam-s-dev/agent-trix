@@ -7,7 +7,10 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:lint": "supabase db lint --level warning --fail-on warning"
+    "db:lint": "supabase db lint --level warning --fail-on warning",
+    "db:test:start": "node scripts/base-de-test.mjs && supabase start --workdir tests-db",
+    "db:test:reset": "node scripts/base-de-test.mjs && supabase db reset --workdir tests-db",
+    "db:test:stop": "supabase stop --workdir tests-db"
   },
   "devDependencies": {
     "supabase": "3.4.0"

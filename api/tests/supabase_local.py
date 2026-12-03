@@ -1,5 +1,8 @@
-"""Outils partagés des tests d'intégration contre le Supabase LOCAL (npm run db:start).
+"""Outils partagés des tests d'intégration contre une base Supabase LOCALE DE TEST.
 
+Par défaut, la base séparée `tests-db/` (npm run db:test:start, ports 553xx) : les tests
+n'écrivent jamais dans la base de travail de l'équipe. TRIX_TESTS_WORKDIR=. vise la base
+principale (cas de la CI, où elle est neuve à chaque passage).
 Aucune clé n'est écrite dans le code : elles sont lues dans l'environnement ou demandées à
 `supabase status` (protection anti-secrets).
 """
@@ -26,8 +29,39 @@ from app.routes.invitations import limite_invitations
 from tests.conftest import make_settings
 
 RACINE = Path(__file__).resolve().parents[2]
-MAILPIT = "http://127.0.0.1:54324"
+DOSSIER_BASE = os.environ.get("TRIX_TESTS_WORKDIR", "tests-db")
 MDP = "Tr1llionX!Test-2026"
+
+
+@lru_cache
+def _statut() -> dict[str, str] | None:
+    npx = shutil.which("npx")
+    if not npx or not (RACINE / DOSSIER_BASE / "supabase").is_dir():
+        return None
+    try:
+        sortie = subprocess.run(  # noqa: S603 — commande fixe, aucun argument extérieur
+            [npx, "supabase", "status", "-o", "json", "--workdir", DOSSIER_BASE],
+            cwd=RACINE,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=True,
+        ).stdout
+        return json.loads(sortie[sortie.index("{") : sortie.rindex("}") + 1])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def mailpit() -> str:
+    """Boîte de test des e-mails (interface web) de la base visée."""
+    return os.environ.get("MAILPIT_URL") or (_statut() or {}).get(
+        "MAILPIT_URL", "http://127.0.0.1:55324"
+    )
+
+
+def port_smtp() -> int:
+    """Convention de configuration : le SMTP de test est sur le port suivant celui de Mailpit."""
+    return int(mailpit().rsplit(":", 1)[1]) + 1
 
 
 @lru_cache
@@ -35,21 +69,12 @@ def cles() -> tuple[str, str, str] | None:
     noms = ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY")
     valeurs = tuple(os.environ.get(nom, "") for nom in noms)
     if not all(valeurs):
-        npx = shutil.which("npx")
-        if not npx:
+        statut = _statut()
+        if not statut:
             return None
         try:
-            sortie = subprocess.run(  # noqa: S603 — commande fixe, aucun argument extérieur
-                [npx, "supabase", "status", "-o", "json"],
-                cwd=RACINE,
-                capture_output=True,
-                text=True,
-                timeout=120,
-                check=True,
-            ).stdout
-            statut = json.loads(sortie[sortie.index("{") : sortie.rindex("}") + 1])
             valeurs = (statut["API_URL"], statut["PUBLISHABLE_KEY"], statut["SECRET_KEY"])
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        except KeyError:
             return None
     try:
         sante = httpx2.get(
@@ -61,7 +86,7 @@ def cles() -> tuple[str, str, str] | None:
 
 
 SI_SUPABASE_LOCAL = pytest.mark.skipif(
-    cles() is None, reason="Supabase local arrêté (npm run db:start)"
+    cles() is None, reason="Base de test arrêtée (npm run db:test:start)"
 )
 
 
@@ -132,10 +157,10 @@ def membre(sb: Supabase, role: str, double_verification: bool = False) -> dict[s
 
 def jeton_recu_par_email(destinataire: str) -> str:
     recherche = httpx2.get(
-        f"{MAILPIT}/api/v1/search", params={"query": f'to:"{destinataire}"'}
+        f"{mailpit()}/api/v1/search", params={"query": f'to:"{destinataire}"'}
     ).json()
     assert recherche["messages"], "aucun e-mail reçu"
-    message = httpx2.get(f"{MAILPIT}/api/v1/message/{recherche['messages'][0]['ID']}").json()
+    message = httpx2.get(f"{mailpit()}/api/v1/message/{recherche['messages'][0]['ID']}").json()
     trouve = re.search(r"#jeton=([A-Za-z0-9_-]+)", message["Text"])
     assert trouve, "lien d'invitation absent de l'e-mail"
     return trouve.group(1)
@@ -156,7 +181,7 @@ def settings_local():
         supabase_publishable_key=publishable,
         supabase_secret_key=secret,
         smtp_host="127.0.0.1",
-        smtp_port=54325,
+        smtp_port=port_smtp(),
         smtp_security="none",
         web_app_url="http://localhost:5173",
     )

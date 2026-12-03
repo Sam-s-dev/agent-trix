@@ -40,6 +40,8 @@ mobile/dist/
 # --- Supabase local ---
 supabase/.branches/
 supabase/.temp/
+# Base de test séparée, générée par scripts/base-de-test.mjs
+tests-db/
 
 # --- Éditeurs / système ---
 .vscode/*

@@ -90,6 +90,11 @@ class Supabase:
     def as_user(self, jeton: str) -> "RestClient":
         return RestClient(self, {"apikey": self._publishable, "Authorization": f"Bearer {jeton}"})
 
+    @property
+    def anonyme(self) -> "RestClient":
+        """Sans connexion (rôle « anon ») : uniquement ce que la RLS ouvre au public."""
+        return RestClient(self, {"apikey": self._publishable})
+
     # ---------------------------------------------------------------- côté système (listé)
     @property
     def system(self) -> "RestClient":

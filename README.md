@@ -49,6 +49,9 @@ mails importants des contacts du CRM) : `uv run python -m app.worker`
 
 Base de données locale : voir `supabase/README.md`.
 
+Tests d'intégration : ils utilisent une **base séparée** (`npm run db:test:start`, ports 553xx),
+jamais la base de travail. `npm run db:test:reset` la remet à neuf avec les dernières migrations.
+
 ## Démarrer l'application web (développement)
 
 ```bash
