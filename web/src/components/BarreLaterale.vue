@@ -99,6 +99,7 @@ async function quitter() {
               :class="{ ouvert: ouverts.has(espace.id) }"
             />
           </button>
+          <Transition name="deplier">
           <ul v-if="ouverts.has(espace.id)" class="sous-espaces">
             <li v-for="sous in espace.sous_espaces" :key="sous.id">
               <RouterLink
@@ -114,6 +115,7 @@ async function quitter() {
               </RouterLink>
             </li>
           </ul>
+          </Transition>
         </template>
       </li>
     </ul>
@@ -204,9 +206,37 @@ async function quitter() {
   color: var(--texte);
 }
 
+.espace {
+  position: relative;
+  transition:
+    background var(--rapide),
+    color var(--rapide),
+    transform var(--moyen) var(--sortie);
+}
+
+.espace:hover .icone {
+  transform: scale(1.12) rotate(-4deg);
+}
+
+.icone {
+  transition: transform var(--moyen) var(--rebond);
+}
+
 .espace.actif {
-  background: rgb(29 78 216 / 0.08);
+  background: linear-gradient(90deg, var(--bleu-50), rgb(239 246 255 / 0.4));
   color: var(--primaire);
+}
+
+.espace.actif::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--degrade);
+  animation: apparaitre var(--moyen) var(--sortie);
 }
 
 .espace:focus-visible,
@@ -248,8 +278,34 @@ async function quitter() {
   margin: 2px 0 8px 21px;
   padding: 0 0 0 12px;
   list-style: none;
-  border-left: 1px solid var(--bordure);
+  border-left: 1px solid var(--bordure-bleue);
+  overflow: hidden;
 }
+
+.deplier-enter-active,
+.deplier-leave-active {
+  transition:
+    max-height 0.4s var(--sortie),
+    opacity 0.3s ease,
+    transform 0.4s var(--sortie);
+  max-height: 520px;
+}
+.deplier-enter-from,
+.deplier-leave-to {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.sous-espaces li {
+  animation: apparaitre 0.4s var(--sortie) both;
+}
+.sous-espaces li:nth-child(2) { animation-delay: 30ms; }
+.sous-espaces li:nth-child(3) { animation-delay: 60ms; }
+.sous-espaces li:nth-child(4) { animation-delay: 90ms; }
+.sous-espaces li:nth-child(5) { animation-delay: 120ms; }
+.sous-espaces li:nth-child(6) { animation-delay: 150ms; }
+.sous-espaces li:nth-child(7) { animation-delay: 180ms; }
 
 .sous {
   display: flex;

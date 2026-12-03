@@ -2,23 +2,53 @@
 :root {
   --blanc: #ffffff;
   --surface: #f7f9fc;
+  --surface-bleue: #f3f7ff;
   --texte: #0f172a;
   --texte-doux: #475569;
   --texte-discret: #64748b;
-  --primaire: #1d4ed8;
-  --primaire-survol: #1e40af;
-  --accent: #38bdf8;
+
+  /* Gamme de bleus (du plus clair au plus profond). */
+  --bleu-50: #eff6ff;
+  --bleu-100: #dbeafe;
+  --bleu-200: #bfdbfe;
+  --bleu-300: #93c5fd;
+  --bleu-400: #60a5fa;
+  --bleu-500: #3b82f6;
+  --bleu-600: #2563eb;
+  --bleu-700: #1d4ed8;
+  --bleu-800: #1e40af;
+  --bleu-900: #1e3a8a;
+  --ciel: #38bdf8;
+  --indigo: #6366f1;
+
+  --primaire: var(--bleu-700);
+  --primaire-survol: var(--bleu-800);
+  --accent: var(--ciel);
+  --degrade: linear-gradient(135deg, var(--bleu-700) 0%, var(--bleu-500) 55%, var(--ciel) 100%);
+  --degrade-doux: linear-gradient(135deg, var(--bleu-50) 0%, #f0f9ff 100%);
+
   --bordure: #e2e8f0;
+  --bordure-bleue: #d6e4ff;
   --succes: #16a34a;
+  --succes-fond: #f0fdf4;
   --alerte: #d97706;
+  --alerte-fond: #fffbeb;
   --danger: #dc2626;
   --danger-fond: #fef2f2;
 
   --rayon: 12px;
   --rayon-grand: 24px;
   --ombre: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px rgb(15 23 42 / 0.06);
+  --ombre-bleue: 0 10px 30px rgb(29 78 216 / 0.14);
   --focus: 0 0 0 4px rgb(29 78 216 / 0.15);
   --police: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Mouvement : courbes et durées partagées. */
+  --sortie: cubic-bezier(0.16, 1, 0.3, 1);
+  --rebond: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --rapide: 0.18s;
+  --moyen: 0.32s;
+  --lent: 0.6s;
 }
 
 *,
@@ -44,8 +74,14 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
+}
+
+::selection {
+  background: var(--bleu-200);
 }
 
 .visuellement-cache {

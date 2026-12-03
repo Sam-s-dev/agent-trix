@@ -343,6 +343,23 @@ function filtrerCode(e: Event) {
   max-width: 400px;
 }
 
+/* Entrée en cascade : marque, titre, champs, bouton. */
+.carte > *,
+.carte form > * {
+  animation: apparaitre 0.7s var(--sortie) both;
+}
+.carte form > *:nth-child(1) { animation-delay: 80ms; }
+.carte form > *:nth-child(2) { animation-delay: 140ms; }
+.carte form > *:nth-child(3) { animation-delay: 200ms; }
+.carte form > *:nth-child(4) { animation-delay: 260ms; }
+.carte form > *:nth-child(5) { animation-delay: 320ms; }
+.carte form > *:nth-child(6) { animation-delay: 380ms; }
+.carte form > *:nth-child(7) { animation-delay: 440ms; }
+
+.visuel {
+  animation: apparaitre 0.9s var(--sortie) both;
+}
+
 .marque {
   display: flex;
   align-items: center;
@@ -482,17 +499,21 @@ input.code {
   margin-top: 6px;
   border: 0;
   border-radius: var(--rayon);
-  background: var(--primaire);
+  background: var(--degrade);
+  background-size: 160% 160%;
   color: #fff;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 8px 20px rgb(29 78 216 / 0.25);
   transition:
-    background 0.15s,
-    transform 0.05s;
+    background-position 0.4s var(--sortie),
+    box-shadow 0.25s,
+    transform 0.15s var(--rebond);
 }
 
 .principal:hover:not(:disabled) {
-  background: var(--primaire-survol);
+  background-position: 100% 50%;
+  box-shadow: 0 12px 28px rgb(29 78 216 / 0.35);
 }
 
 .principal:active:not(:disabled) {

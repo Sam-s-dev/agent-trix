@@ -90,6 +90,25 @@ def profil(membre: Membre, sb: SB) -> Profil:
     return Profil(**lignes[0])
 
 
+class RoleVue(BaseModel):
+    id: str
+    name: str
+    description: str
+    mfa_required: bool
+
+
+@router.get("/roles")
+def roles(membre: Membre, sb: SB) -> list[RoleVue]:
+    """Les rôles de l'équipe (lecture pour tout membre actif ; la base filtre)."""
+    try:
+        lignes = sb.as_user(membre.jeton).select(
+            "roles", {"select": "id,name,description,mfa_required", "order": "position"}
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+    return [RoleVue(**ligne) for ligne in lignes]
+
+
 @router.get("/navigation")
 def navigation(membre: Membre, sb: SB) -> list[Espace]:
     """La barre latérale : grands espaces et sous-espaces autorisés, dans l'ordre."""

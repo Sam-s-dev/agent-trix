@@ -9,6 +9,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/vue";
 import { computed } from "vue";
 
+import CompteurAnime from "@/components/CompteurAnime.vue";
 import { session } from "@/lib/session";
 
 const STATUTS: Record<string, string> = {
@@ -84,7 +85,8 @@ const totalPondere = computed(() =>
 
 <template>
   <div v-if="t" class="tableau">
-    <section class="accueil">
+    <section class="accueil carte heros apparait">
+      <div class="aurore"></div>
       <div>
         <p class="date">{{ aujourdHui }}</p>
         <h2>Bonjour {{ prenom }}</h2>
@@ -98,21 +100,23 @@ const totalPondere = computed(() =>
     <section class="tuiles">
       <component
         :is="tuile.vers ? 'RouterLink' : 'div'"
-        v-for="tuile in tuiles"
+        v-for="(tuile, i) in tuiles"
         :key="tuile.titre"
+        v-reflet
+        :style="{ '--i': i + 1 }"
         :to="tuile.vers ?? undefined"
-        class="tuile"
+        class="tuile carte-vivante apparait"
         :class="{ alerte: tuile.valeur > 0 && tuile.titre === 'Connexions' }"
       >
         <span class="tuile-icone"><HugeiconsIcon :icon="tuile.icone" :size="20" /></span>
         <p class="tuile-titre">{{ tuile.titre }}</p>
-        <p class="tuile-valeur">{{ tuile.valeur }}</p>
+        <p class="tuile-valeur"><CompteurAnime :valeur="tuile.valeur" /></p>
         <p class="tuile-detail">{{ tuile.detail }}</p>
       </component>
     </section>
 
     <div class="grille">
-      <section class="carte">
+      <section class="carte apparait" style="--i: 4">
         <header>
           <h3>Pipeline commercial</h3>
           <p v-if="pipeline" class="sous-titre">
@@ -123,7 +127,7 @@ const totalPondere = computed(() =>
         <p v-else-if="!pipeline.length" class="vide">Aucune opportunité en cours pour l'instant.</p>
         <ul v-else class="barres" aria-label="Montant des opportunités par étape">
           <li
-            v-for="etape in pipeline"
+            v-for="(etape, i) in pipeline"
             :key="etape.etape"
             :title="`${etape.nom} : ${etape.nombre} opportunité(s) · ${gnf.format(etape.montant_gnf)} GNF · pondéré ${gnf.format(etape.montant_pondere_gnf)} GNF`"
           >
@@ -131,7 +135,7 @@ const totalPondere = computed(() =>
             <span class="piste">
               <span
                 class="barre"
-                :style="{ width: `${Math.max(1.5, (etape.montant_gnf / maxPipeline) * 100)}%` }"
+                :style="{ width: `${Math.max(1.5, (etape.montant_gnf / maxPipeline) * 100)}%`, animationDelay: `${300 + i * 90}ms` }"
               ></span>
             </span>
             <span class="montant">{{ gnfCompact.format(etape.montant_gnf) }} GNF</span>
@@ -140,14 +144,14 @@ const totalPondere = computed(() =>
         </ul>
       </section>
 
-      <section class="carte">
+      <section class="carte apparait" style="--i: 5">
         <header>
           <h3>Mes demandes à TRIX</h3>
           <p class="sous-titre">7 derniers jours</p>
         </header>
         <div v-if="!mesActions.length" class="vide trix">
           <HugeiconsIcon :icon="Robot01Icon" :size="28" />
-          <p>Aucune demande cette semaine. La conversation avec TRIX arrive à l'étape W4.</p>
+          <p>Aucune demande cette semaine. Parlez à TRIX avec le bouton bleu, en bas à droite.</p>
         </div>
         <ul v-else class="statuts">
           <li v-for="a in mesActions" :key="a.statut">
@@ -174,6 +178,29 @@ const totalPondere = computed(() =>
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+}
+
+.heros {
+  position: relative;
+  padding: 26px 28px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fff 0%, var(--bleu-50) 100%);
+  border-color: var(--bordure-bleue);
+}
+
+.heros > *:not(.aurore) {
+  position: relative;
+}
+
+.barre {
+  transform-origin: left center;
+  animation: remplir 0.9s var(--sortie) both;
+}
+
+@keyframes remplir {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .date {

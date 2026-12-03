@@ -1,20 +1,27 @@
 <script setup lang="ts">
-// Les outils de la phase 1 en orbite autour de TRIX (le robot de l'image), chacun tournant sur
-// lui-même. Logos officiels stockés localement : aucun chargement depuis un site extérieur.
-import agenda from "@/assets/logos/agenda.svg";
-import docs from "@/assets/logos/docs.svg";
-import drive from "@/assets/logos/drive.svg";
-import gmail from "@/assets/logos/gmail.svg";
-import sheets from "@/assets/logos/sheets.svg";
-import image from "@/assets/trix-hologramme.jpg";
+// Les outils en orbite autour de TRIX (le robot de l'image), chacun tournant sur lui-même.
+// La LISTE vient de la base (table « outils », lue sans connexion via /public/outils) ;
+// les logos officiels sont stockés localement : aucun chargement depuis un site extérieur.
+import { computed, onMounted, ref } from "vue";
 
-const outils = [
-  { nom: "Gmail", logo: gmail },
-  { nom: "Google Agenda", logo: agenda },
-  { nom: "Google Drive", logo: drive },
-  { nom: "Google Docs", logo: docs },
-  { nom: "Google Sheets", logo: sheets },
-];
+import image from "@/assets/trix-hologramme.jpg";
+import { logoOutil } from "@/lib/logos";
+
+const liste = ref<{ id: string; nom: string }[]>([]);
+const outils = computed(() =>
+  liste.value
+    .map((o) => ({ ...o, logo: logoOutil(o.id) }))
+    .filter((o): o is { id: string; nom: string; logo: string } => !!o.logo),
+);
+
+onMounted(async () => {
+  try {
+    const r = await fetch(`${import.meta.env.VITE_API_URL}/public/outils`);
+    if (r.ok) liste.value = await r.json();
+  } catch {
+    /* sans réseau : l'image seule reste affichée */
+  }
+});
 </script>
 
 <template>
@@ -24,10 +31,10 @@ const outils = [
     <!-- Centre de l'orbite = le robot (même pourcentage que background-position). -->
     <div class="scene" aria-hidden="true">
       <div class="anneau">
-        <div class="trace"></div>
+        <div v-if="outils.length" class="trace"></div>
         <div
           v-for="(outil, i) in outils"
-          :key="outil.nom"
+          :key="outil.id"
           class="porteur"
           :style="{ '--angle': `${(360 / outils.length) * i}deg` }"
         >
@@ -44,7 +51,7 @@ const outils = [
       <p class="surtitre">Connecté à vos outils</p>
       <p class="titre">TRIX travaille là où votre équipe travaille.</p>
       <ul class="noms">
-        <li v-for="outil in outils" :key="outil.nom">{{ outil.nom }}</li>
+        <li v-for="outil in outils" :key="outil.id">{{ outil.nom }}</li>
       </ul>
     </div>
   </section>
@@ -115,6 +122,17 @@ const outils = [
 .redresseur {
   transform-style: preserve-3d;
   animation: contre-orbite var(--duree-orbite) linear infinite;
+}
+
+.porteur {
+  animation: entree-orbite 0.9s var(--rebond) both;
+}
+
+@keyframes entree-orbite {
+  from {
+    opacity: 0;
+    transform: rotateZ(var(--angle)) translateX(0) scale(0.2);
+  }
 }
 
 .pastille {

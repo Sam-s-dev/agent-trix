@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Page d'un sous-espace. Son contenu arrive étape par étape (CRM en W3, TRIX et approbations en
-// W4, administration en W5). Un sous-espace absent du menu du rôle n'est jamais affiché.
+// Page d'un sous-espace : l'écran correspondant s'il existe, sinon une page « bientôt » honnête.
+// Un sous-espace absent du menu du rôle n'est jamais affiché ; les droits d'écriture viennent de
+// la base (niveau d'accès du sous-espace) et sont revérifiés par le serveur à chaque action.
 import { Clock01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/vue";
-import { computed } from "vue";
+import { type Component, computed, defineAsyncComponent } from "vue";
 import { useRoute } from "vue-router";
 
 import { iconeEspace } from "@/lib/icones";
@@ -13,6 +14,39 @@ const route = useRoute();
 const espace = computed(() => session.navigation.find((e) => e.id === route.params.espace));
 const sous = computed(() => espace.value?.sous_espaces.find((s) => s.id === route.params.sous));
 
+const charge = (chemin: () => Promise<{ default: Component }>) => defineAsyncComponent(chemin);
+const Contacts = charge(() => import("./espaces/Contacts.vue"));
+const Approbations = charge(() => import("./espaces/Approbations.vue"));
+const ActiviteTrix = charge(() => import("./espaces/ActiviteTrix.vue"));
+
+// Identifiant du sous-espace → écran et ses paramètres.
+const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown> }> = {
+  pro_prospects: { ecran: Contacts, props: { cycle: "prospect" } },
+  crm_contacts: { ecran: Contacts },
+  crm_entreprises: { ecran: charge(() => import("./espaces/Entreprises.vue")) },
+  crm_opportunites: { ecran: charge(() => import("./espaces/Opportunites.vue")) },
+  crm_catalogue: { ecran: charge(() => import("./espaces/Catalogue.vue")) },
+  app_en_attente: { ecran: Approbations, props: { mode: "attente" } },
+  app_mes_decisions: { ecran: Approbations, props: { mode: "decisions" } },
+  app_historique: { ecran: Approbations, props: { mode: "historique" } },
+  app_expirees: { ecran: Approbations, props: { mode: "expirees" } },
+  noj_notifications: { ecran: charge(() => import("./espaces/Notifications.vue")) },
+  noj_journal_audit: { ecran: charge(() => import("./espaces/Journal.vue")) },
+  noj_activite_trix: { ecran: ActiviteTrix },
+  tdb_activite_trix: { ecran: ActiviteTrix },
+  noj_preferences: { ecran: charge(() => import("./espaces/Memoire.vue")) },
+  doc_modeles: { ecran: charge(() => import("./espaces/Modeles.vue")) },
+  adm_membres: { ecran: charge(() => import("./espaces/Membres.vue")) },
+  adm_connexions: { ecran: charge(() => import("./espaces/Connexions.vue")) },
+  adm_reglages_trix: { ecran: charge(() => import("./espaces/ReglagesTrix.vue")) },
+};
+
+const ecran = computed(() => (sous.value ? ECRANS[sous.value.id] : undefined));
+const droits = computed(() => ({
+  peutEcrire: sous.value?.acces === "limite" || sous.value?.acces === "total",
+  peutGerer: sous.value?.acces === "total",
+}));
+
 const ACCES: Record<string, string> = {
   lecture: "Consultation",
   limite: "Accès limité",
@@ -21,7 +55,9 @@ const ACCES: Record<string, string> = {
 </script>
 
 <template>
-  <section v-if="espace && sous" class="carte">
+  <component :is="ecran.ecran" v-if="ecran" :key="sous!.id" v-bind="{ ...droits, ...ecran.props }" />
+  <section v-else-if="espace && sous" class="carte bientot-carte apparait">
+    <div class="aurore"></div>
     <span class="icone"><HugeiconsIcon :icon="iconeEspace(espace.icone)" :size="26" /></span>
     <p class="espace">{{ espace.nom }}</p>
     <h2>{{ sous.nom }}</h2>
@@ -30,19 +66,21 @@ const ACCES: Record<string, string> = {
       <HugeiconsIcon :icon="Clock01Icon" :size="16" /> Cet écran arrive dans une prochaine étape.
     </p>
   </section>
-  <section v-else class="carte">
+  <section v-else class="carte bientot-carte">
     <h2>Espace introuvable</h2>
     <p class="bientot">Cet espace n'existe pas ou n'est pas accessible avec votre rôle.</p>
   </section>
 </template>
 
 <style scoped>
-.carte {
+.bientot-carte {
+  position: relative;
   max-width: 640px;
   padding: 36px;
-  border: 1px solid var(--bordure);
-  border-radius: 16px;
-  background: var(--blanc);
+  overflow: hidden;
+}
+.bientot-carte > *:not(.aurore) {
+  position: relative;
 }
 .icone {
   display: grid;
@@ -51,8 +89,8 @@ const ACCES: Record<string, string> = {
   height: 52px;
   margin-bottom: 16px;
   border-radius: 14px;
-  background: rgb(29 78 216 / 0.08);
-  color: var(--primaire);
+  background: var(--degrade);
+  color: #fff;
 }
 .espace {
   margin: 0;
@@ -68,7 +106,7 @@ h2 {
   margin: 0 0 20px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--blanc);
   border: 1px solid var(--bordure);
   font-size: 12px;
   font-weight: 600;

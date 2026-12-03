@@ -1,0 +1,236 @@
+/* Motion design partagé : apparitions, transitions de page, survols, chargement.
+   Tout s'arrête si le système demande de réduire les animations. */
+
+/* --- Apparition en cascade : class="apparait" style="--i: 3" */
+.apparait {
+  animation: apparaitre var(--lent) var(--sortie) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes apparaitre {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* --- Carte vivante : se soulève au survol, reflet lumineux qui suit la souris */
+.carte-vivante {
+  position: relative;
+  transition:
+    transform var(--moyen) var(--sortie),
+    box-shadow var(--moyen) var(--sortie),
+    border-color var(--moyen);
+}
+
+.carte-vivante:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--ombre-bleue);
+  border-color: var(--bordure-bleue);
+}
+
+.carte-vivante::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(56 189 248 / 0.1),
+    transparent 45%
+  );
+  opacity: 0;
+  transition: opacity var(--moyen);
+  pointer-events: none;
+}
+
+.carte-vivante:hover::after {
+  opacity: 1;
+}
+
+/* --- Bouton qui « respire » au clic */
+.pressable {
+  transition:
+    transform var(--rapide) var(--rebond),
+    background var(--rapide),
+    box-shadow var(--rapide);
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* --- Squelette de chargement (scintillement bleuté) */
+.squelette {
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--bleu-50) 0%, var(--bleu-100) 40%, var(--bleu-50) 80%);
+  background-size: 200% 100%;
+  animation: scintiller 1.4s ease-in-out infinite;
+}
+
+@keyframes scintiller {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* --- Transitions de page (RouterView) */
+.page-enter-active {
+  transition:
+    opacity var(--moyen) var(--sortie),
+    transform var(--moyen) var(--sortie);
+}
+.page-leave-active {
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* --- Listes animées (TransitionGroup name="liste") */
+.liste-enter-active,
+.liste-leave-active {
+  transition:
+    opacity var(--moyen) var(--sortie),
+    transform var(--moyen) var(--sortie);
+}
+.liste-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.liste-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.liste-move {
+  transition: transform var(--moyen) var(--sortie);
+}
+
+/* --- Fondu simple et glissement latéral (panneaux) */
+.fondu-enter-active,
+.fondu-leave-active {
+  transition: opacity var(--moyen) ease;
+}
+.fondu-enter-from,
+.fondu-leave-to {
+  opacity: 0;
+}
+
+.panneau-enter-active,
+.panneau-leave-active {
+  transition:
+    transform 0.42s var(--sortie),
+    opacity 0.3s ease;
+}
+.panneau-enter-from,
+.panneau-leave-to {
+  transform: translateX(32px);
+  opacity: 0;
+}
+
+.zoom-enter-active {
+  transition:
+    transform 0.36s var(--rebond),
+    opacity 0.24s ease;
+}
+.zoom-leave-active {
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+}
+.zoom-enter-from,
+.zoom-leave-to {
+  transform: scale(0.94) translateY(8px);
+  opacity: 0;
+}
+
+/* --- Halo animé (arrière-plan des en-têtes) */
+.aurore {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.aurore::before,
+.aurore::after {
+  content: "";
+  position: absolute;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(48px);
+  opacity: 0.55;
+  animation: deriver 18s ease-in-out infinite alternate;
+}
+.aurore::before {
+  background: var(--bleu-200);
+  top: -40%;
+  left: -10%;
+}
+.aurore::after {
+  background: #bae6fd;
+  bottom: -50%;
+  right: -10%;
+  animation-delay: -9s;
+}
+
+@keyframes deriver {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(12%, 10%) scale(1.15);
+  }
+}
+
+/* --- Pulsation (indicateurs vivants) */
+.pulse {
+  position: relative;
+}
+.pulse::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: pulser 2.4s var(--sortie) infinite;
+}
+
+@keyframes pulser {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

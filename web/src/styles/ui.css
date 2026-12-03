@@ -1,0 +1,274 @@
+/* Éléments d'interface partagés (charte 1). */
+
+/* --- Boutons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform var(--rapide) var(--rebond),
+    background var(--rapide),
+    border-color var(--rapide),
+    box-shadow var(--rapide),
+    color var(--rapide);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primaire {
+  background: var(--degrade);
+  background-size: 160% 160%;
+  background-position: 0% 50%;
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(29 78 216 / 0.22);
+}
+.btn-primaire:hover:not(:disabled) {
+  background-position: 100% 50%;
+  box-shadow: 0 10px 24px rgb(29 78 216 / 0.3);
+}
+.btn-secondaire {
+  background: var(--blanc);
+  border-color: var(--bordure);
+  color: var(--texte);
+}
+.btn-secondaire:hover:not(:disabled) {
+  border-color: var(--bleu-300);
+  color: var(--primaire);
+  background: var(--bleu-50);
+}
+.btn-fantome {
+  background: transparent;
+  color: var(--texte-doux);
+}
+.btn-fantome:hover:not(:disabled) {
+  background: var(--bleu-50);
+  color: var(--primaire);
+}
+.btn-succes {
+  background: var(--succes);
+  color: #fff;
+}
+.btn-danger {
+  background: var(--blanc);
+  border-color: #fecaca;
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-fond);
+}
+.btn-petit {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.btn-icone {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+/* --- Champs */
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte);
+}
+.entree {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--blanc);
+  color: var(--texte);
+  font-weight: 400;
+  font-size: 14px;
+  outline: none;
+  transition:
+    border-color var(--rapide),
+    box-shadow var(--rapide);
+}
+textarea.entree {
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.entree:focus {
+  border-color: var(--primaire);
+  box-shadow: var(--focus);
+}
+.recherche {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.recherche .entree {
+  padding-left: 38px;
+}
+.recherche > svg {
+  position: absolute;
+  left: 12px;
+  color: var(--texte-discret);
+  pointer-events: none;
+}
+
+/* --- Cartes et surfaces */
+.carte {
+  border: 1px solid var(--bordure);
+  border-radius: 16px;
+  background: var(--blanc);
+}
+
+/* --- Barre d'outils d'un écran */
+.barre-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.barre-outils .espace-flex {
+  flex: 1;
+}
+
+/* --- Tableaux */
+.tableau-donnees {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+.tableau-donnees th {
+  position: sticky;
+  top: 0;
+  padding: 12px 16px;
+  background: var(--surface-bleue);
+  border-bottom: 1px solid var(--bordure);
+  color: var(--texte-doux);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tableau-donnees td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--bordure);
+  vertical-align: middle;
+}
+.tableau-donnees tbody tr {
+  transition: background var(--rapide);
+}
+.tableau-donnees tbody tr:hover {
+  background: var(--bleu-50);
+}
+.tableau-donnees tbody tr:last-child td {
+  border-bottom: 0;
+}
+.cellule-principale {
+  font-weight: 600;
+}
+.cellule-secondaire {
+  color: var(--texte-discret);
+  font-size: 13px;
+}
+
+/* --- Pastilles d'état */
+.pastille-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bleu-50);
+  color: var(--bleu-700);
+}
+.pastille-etat::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pastille-etat.succes {
+  background: var(--succes-fond);
+  color: var(--succes);
+}
+.pastille-etat.alerte {
+  background: var(--alerte-fond);
+  color: var(--alerte);
+}
+.pastille-etat.danger {
+  background: var(--danger-fond);
+  color: var(--danger);
+}
+.pastille-etat.neutre {
+  background: var(--surface);
+  color: var(--texte-discret);
+}
+
+/* --- Avatar à initiales */
+.avatar-initiales {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--degrade-doux);
+  border: 1px solid var(--bordure-bleue);
+  color: var(--primaire);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* --- Message d'erreur en ligne */
+.message-erreur {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--danger-fond);
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* --- Grilles de formulaire */
+.grille-formulaire {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.grille-formulaire .pleine {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .grille-formulaire {
+    grid-template-columns: 1fr;
+  }
+}

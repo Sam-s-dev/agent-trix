@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import AssistantTrix from "@/components/AssistantTrix.vue";
 import BarreLaterale from "@/components/BarreLaterale.vue";
 import { ErreurApi } from "@/lib/api";
 import { chargerEspace, deconnexion, session } from "@/lib/session";
@@ -50,7 +51,7 @@ const enPause = computed(() => session.tableau?.trix_en_pause ?? false);
 </script>
 
 <template>
-  <div class="cadre" :class="{ 'menu-ouvert': menuOuvert }">
+  <div class="espace-travail" :class="{ 'menu-ouvert': menuOuvert }">
     <aside class="cote">
       <BarreLaterale @naviguer="menuOuvert = false" />
     </aside>
@@ -69,7 +70,7 @@ const enPause = computed(() => session.tableau?.trix_en_pause ?? false);
 
         <div class="titres">
           <p v-if="espaceDuTitre" class="fil">{{ espaceDuTitre }}</p>
-          <h1>{{ titre }}</h1>
+          <h1 :key="titre">{{ titre }}</h1>
         </div>
 
         <span v-if="session.tableau" class="etat" :class="{ pause: enPause }">
@@ -89,15 +90,24 @@ const enPause = computed(() => session.tableau?.trix_en_pause ?? false);
 
       <main class="contenu">
         <p v-if="erreur" class="erreur" role="alert">{{ erreur }}</p>
-        <RouterView v-else-if="session.pret" />
-        <div v-else class="chargement" aria-live="polite">Chargement de votre espace…</div>
+        <RouterView v-else-if="session.pret" v-slot="{ Component, route: r }">
+          <Transition name="page" mode="out-in">
+            <component :is="Component" :key="r.fullPath" />
+          </Transition>
+        </RouterView>
+        <div v-else class="chargement" aria-live="polite" aria-label="Chargement de votre espace">
+          <div class="squelette" style="height: 32px; width: 240px"></div>
+          <div class="squelette" style="height: 140px; border-radius: 16px"></div>
+          <div class="squelette" style="height: 260px; border-radius: 16px"></div>
+        </div>
       </main>
     </div>
+    <AssistantTrix v-if="session.pret" />
   </div>
 </template>
 
 <style scoped>
-.cadre {
+.espace-travail {
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
   min-height: 100vh;
@@ -218,7 +228,13 @@ h1 {
 }
 
 .chargement {
-  color: var(--texte-discret);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.titres h1 {
+  animation: apparaitre var(--moyen) var(--sortie) both;
 }
 
 .erreur {
@@ -229,7 +245,7 @@ h1 {
 }
 
 @media (max-width: 960px) {
-  .cadre {
+  .espace-travail {
     grid-template-columns: 1fr;
   }
   .cote {

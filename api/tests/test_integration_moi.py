@@ -85,3 +85,10 @@ def test_tableau_de_bord(api, sb):  # noqa: F811
     assert api.post("/notifications/tout-lire", headers=h(admin["jeton"])).json()["marquees"] >= 1
     apres = api.get("/moi/tableau-de-bord", headers=h(admin["jeton"])).json()
     assert apres["notifications_non_lues"] == 0 and "notifications_journal" not in apres["badges"]
+
+
+def test_liste_des_roles(api, sb):  # noqa: F811
+    com = membre(sb, "commercial")
+    roles = api.get("/moi/roles", headers=h(com["jeton"])).json()
+    assert {"administrateur", "commercial"} <= {r["id"] for r in roles}
+    assert api.get("/moi/roles").status_code == 401
