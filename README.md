@@ -9,8 +9,8 @@ et prévient l'équipe quand une décision humaine est nécessaire.
 |---|---|
 | `api/` | Serveur FastAPI (règles, agent, connexions) |
 | `supabase/` | Base de données : migrations, règles RLS, tests |
-| `web/` | Application web Vue.js (à venir) |
-| `mobile/` | Application mobile Expo (à venir) |
+| `web/` | Application web Vue.js |
+| `mobile/` | Application mobile Expo (iOS et Android) : voir `mobile/README.md` |
 | `docs/` | Décisions, espaces, sécurité |
 
 ## Démarrer l'API (développement)

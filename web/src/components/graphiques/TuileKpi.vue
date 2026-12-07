@@ -18,7 +18,7 @@ const props = defineProps<{
 
 const evolution = computed(() => {
   if (props.precedent == null || props.valeur == null) return null;
-  if (props.precedent === 0) return props.valeur > 0 ? 100 : 0;
+  if (props.precedent === 0) return props.valeur > 0 ? 100 : null; // 0 contre 0 : rien à montrer
   return Math.round(((props.valeur - props.precedent) / props.precedent) * 100);
 });
 const trace = computed(() => {

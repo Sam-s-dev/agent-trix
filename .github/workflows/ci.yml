@@ -68,6 +68,24 @@ jobs:
       - name: Vulnérabilités connues des dépendances
         run: npm audit --audit-level=high
 
+  mobile:
+    name: Application mobile (types, dépendances)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Installer (versions verrouillées)
+        run: npm ci
+      - name: Vérification des types
+        run: npx tsc --noEmit
+      - name: Vulnérabilités connues des dépendances
+        run: npm audit --audit-level=high
+
   api:
     name: API (lint, sécurité, tests, dépendances)
     runs-on: ubuntu-latest
