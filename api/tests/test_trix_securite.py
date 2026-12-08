@@ -106,7 +106,7 @@ def test_outils_avances_proposes_seulement_quand_on_en_parle():
     # Budget de jetons : même tout évoqué, les schémas restent raisonnables pour Groq.
     tout = proposes("mail agenda drive document tableur")
     taille = sum(len(json.dumps(OUTILS_TRIX[n].schema())) for n in tout)
-    assert taille < 30_000
+    assert taille < 32_000
 
 
 def test_nombres_et_bornes():

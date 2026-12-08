@@ -35,7 +35,18 @@ export async function api<T>(chemin: string, options: RequestInit = {}): Promise
   return reponse.json() as Promise<T>;
 }
 
-export type Acces = "lecture" | "limite" | "total" | "aucun";
+/** Fichier (ex. PDF d'une facture) produit par le serveur, avec le jeton du membre. */
+export async function apiFichier(chemin: string): Promise<Blob> {
+  const { data } = await supabase.auth.getSession();
+  const jeton = data.session?.access_token;
+  const reponse = await fetch(`${import.meta.env.VITE_API_URL}${chemin}`, {
+    headers: jeton ? { Authorization: `Bearer ${jeton}` } : {},
+  });
+  if (!reponse.ok) throw new ErreurApi(reponse.status, "Fichier indisponible.");
+  return reponse.blob();
+}
+
+export type Acces ="lecture" | "limite" | "total" | "aucun";
 
 export interface SousEspace {
   id: string;

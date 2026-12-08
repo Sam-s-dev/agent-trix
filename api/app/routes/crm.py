@@ -541,6 +541,7 @@ class FicheProduitVue(BaseModel):
     a_venir: list[str]
     references_clients: str
     references_autorisees: bool
+    facture_libelle_client: str
     archived_at: datetime | None
 
 

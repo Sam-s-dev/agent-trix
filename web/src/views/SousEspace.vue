@@ -20,6 +20,7 @@ const Approbations = charge(() => import("./espaces/Approbations.vue"));
 const ActiviteTrix = charge(() => import("./espaces/ActiviteTrix.vue"));
 
 const Archives = charge(() => import("./espaces/Archives.vue"));
+const Factures = charge(() => import("./espaces/Factures.vue"));
 
 // Identifiant du sous-espace → écran et ses paramètres.
 const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown> }> = {
@@ -43,6 +44,10 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   adm_connexions: { ecran: charge(() => import("./espaces/Connexions.vue")) },
   adm_reglages_trix: { ecran: charge(() => import("./espaces/ReglagesTrix.vue")) },
   adm_skills_trix: { ecran: charge(() => import("./espaces/SkillsTrix.vue")) },
+  // Facturation : proformas et définitives sur le modèle TRILLIONX, paiements, impayés.
+  fac_factures: { ecran: Factures, props: { mode: "factures" } },
+  fac_paiements: { ecran: Factures, props: { mode: "paiements" } },
+  fac_impayes: { ecran: Factures, props: { mode: "impayes" } },
   // Archives : un seul moteur, une archive par espace qui en a besoin.
   tdb_archives: { ecran: Archives, props: { espace: "tableau_de_bord", types: ["rapport", "autre"] } },
   crm_archives: { ecran: Archives, props: { espace: "ventes_crm", types: ["devis", "proforma", "proposition", "contrat", "autre"] } },

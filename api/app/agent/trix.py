@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from fastapi import HTTPException
+
 from app.agent.modeles import envoyer_modele, verifier_fil
 from app.agent.outils import OUTILS
 from app.agent.service import (
@@ -33,6 +35,7 @@ from app.core.config import get_settings
 from app.core.supabase import ErreurBase, RestClient, Supabase
 from app.ia.modele import ModeleIA
 from app.routes.archives import motif_recherche
+from app.routes.factures import Creation, creer_facture, lire_facture, lister
 
 log = logging.getLogger("trix.conversation")
 
@@ -73,6 +76,12 @@ faire confirmer par la direction plutôt que de la deviner. Pour les étapes de 
 aussi crm_catalogue ; pour les chiffres, \
 crm_analyses. Pour expliquer où trouver quelque chose dans TRIX, appuie-toi sur la carte \
 des espaces ci-dessous (menu de gauche › espace › sous-espace).
+- Factures et devis : un devis est une facture PROFORMA. Avec facture_preparer tu prépares \
+seulement un BROUILLON (proforma ou définitive) ; la base calcule les lignes et le prix depuis \
+le catalogue. Demande au membre les informations du client qui manquent, ne les invente pas. \
+Ensuite, le membre la soumet dans Facturation › Factures et une autre personne l'approuve : \
+c'est seulement alors qu'elle reçoit son numéro, le cachet et la signature du gérant. Pour \
+retrouver une facture, utilise factures_chercher.
 
 {contexte}
 
@@ -486,6 +495,43 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
             "mise en place, fonctions à venir). Seule source autorisée pour un prix ou un "
             "argument.",
             _objet({"produit": {"type": "string", "minLength": 2, "maxLength": 60}}, []),
+            "crm",
+        ),
+        OutilTrix(
+            "facture_preparer",
+            "Prépare un BROUILLON de facture proforma (devis) ou définitive sur le modèle "
+            "TRILLIONX. Lignes et prix calculés par la base depuis le catalogue (formule par "
+            "son nom exact, vu dans crm_catalogue). Jamais de numéro, de cachet ni d'envoi : "
+            "un humain soumet puis une autre personne approuve.",
+            _objet(
+                {
+                    "nature": {"type": "string", "enum": ["proforma", "definitive"]},
+                    "produit": {"type": "string", "pattern": r"^[A-Z]{2,5}$"},
+                    "formule": {"type": "string", "minLength": 2, "maxLength": 80},
+                    "pour": {"type": "string", "enum": ["tous", "entreprise", "particulier"]},
+                    "quantite": {"type": "integer", "minimum": 1, "maximum": 100},
+                    "client_nom": {"type": "string", "minLength": 1, "maxLength": 160},
+                    "client_responsable": {"type": "string", "maxLength": 120},
+                    "client_adresse": {"type": "string", "maxLength": 200},
+                    "client_ville_pays": {"type": "string", "maxLength": 120},
+                    "client_telephone": {"type": "string", "pattern": r"^\+?[0-9 ]{8,20}$"},
+                    "reference_projet": {"type": "string", "maxLength": 120},
+                },
+                ["nature", "produit", "formule", "client_nom"],
+            ),
+            "crm",
+        ),
+        OutilTrix(
+            "factures_chercher",
+            "Cherche les factures et proformas (numéro, client, référence) avec leur statut, "
+            "montant, payé et reste à payer.",
+            _objet(
+                {
+                    "recherche": {"type": "string", "maxLength": 80},
+                    "statut": {"type": "string", "enum": ["brouillon", "a_approuver", "emise"]},
+                },
+                [],
+            ),
             "crm",
         ),
         OutilTrix(
@@ -1050,6 +1096,60 @@ def _fiche_produit(db: RestClient, recherche: str) -> dict[str, Any] | str:
     }
 
 
+def _preparer_facture(db: RestClient, membre: MembreConnecte, args: dict[str, Any]) -> Any:
+    """Brouillon de facture : la formule est retrouvée dans le catalogue par le serveur."""
+    reglages = db.select("agent_settings", {"select": "paused"})
+    if reglages and reglages[0]["paused"]:
+        return {"refus": "TRIX est en pause. Rien n'est créé ni modifié."}
+    produits = db.select("products", {"select": "id", "code": f"eq.{args['produit']}"})
+    if not produits:
+        return {"refus": "Produit inconnu du catalogue."}
+    params = {
+        "select": "id,name,public_cible",
+        "product_id": f"eq.{produits[0]['id']}",
+        "archived_at": "is.null",
+        "name": f"ilike.{args['formule'].replace('*', '')}",
+    }
+    if args.get("pour"):
+        params["public_cible"] = f"eq.{args['pour']}"
+    offres = db.select("product_offers", params)
+    if len(offres) != 1:
+        return {
+            "refus": "Formule introuvable ou ambiguë : vérifie son nom exact (et « pour ») "
+            "dans crm_catalogue.",
+        }
+    champs = {
+        k: args[k]
+        for k in (
+            "quantite",
+            "client_nom",
+            "client_responsable",
+            "client_adresse",
+            "client_ville_pays",
+            "client_telephone",
+            "reference_projet",
+        )
+        if k in args
+    }
+    try:
+        corps = Creation(nature=args["nature"], offer_id=offres[0]["id"], **champs)
+        ident = creer_facture(db, corps, origine="trix")
+        f = lire_facture(db, ident, membre.id)
+    except (ErreurBase, HTTPException, ValueError):
+        return {"refus": "La base a refusé ce brouillon (droits ou informations invalides)."}
+    return {
+        "brouillon_cree": True,
+        "nature": f["nature"],
+        "client": f["client_nom"],
+        "lignes": f["lignes"],
+        "net_a_payer_gnf": f["net_a_payer"],
+        "en_lettres": f["montant_lettres"],
+        "conditions": f["conditions"],
+        "suite": "À soumettre dans Facturation › Factures, puis approbation par une autre "
+        "personne (numéro, cachet et signature à ce moment-là).",
+    }
+
+
 def _executer_crm(
     sb: Supabase, membre: MembreConnecte, nom: str, args: dict[str, Any], espace: str
 ) -> Any:
@@ -1083,6 +1183,25 @@ def _executer_crm(
         if args.get("type"):
             params["type"] = f"eq.{args['type']}"
         return db.select("documents", params)
+    if nom == "facture_preparer":
+        return _preparer_facture(db, membre, args)
+    if nom == "factures_chercher":
+        trouvees = lister(membre, sb, statut=args.get("statut"), q=args.get("recherche") or None)
+        return [
+            {
+                "id": f["id"],
+                "numero": f["numero"] or "brouillon (pas encore de numéro)",
+                "nature": f["nature"],
+                "statut": f["statut"],
+                "client": f["client_nom"],
+                "produit": f["produit"],
+                "date": f["date_facture"],
+                "net_a_payer_gnf": f["net_a_payer"],
+                "paye_gnf": f["paye_gnf"],
+                "reste_gnf": f["reste_gnf"],
+            }
+            for f in trouvees[:15]
+        ]
     if nom == "crm_catalogue":
         if args.get("produit"):
             return _fiche_produit(db, args["produit"])

@@ -18,6 +18,7 @@ from app.routes import (
     archives,
     conversations,
     crm,
+    factures,
     health,
     integrations,
     invitations,
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(modeles.router)
     app.include_router(skills.router)
     app.include_router(archives.router)
+    app.include_router(factures.router)
     app.include_router(integrations.router)
     return app
 

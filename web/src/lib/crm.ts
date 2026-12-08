@@ -92,6 +92,7 @@ export interface FicheProduit extends Produit {
   a_venir: string[];
   references_clients: string;
   references_autorisees: boolean;
+  facture_libelle_client: string;
   formules: Formule[];
 }
 

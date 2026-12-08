@@ -79,6 +79,10 @@ class Settings(BaseSettings):
     premier_admin_nom: str = "Administrateur"
     premier_admin_mot_de_passe: SecretStr | None = None
 
+    # Images de la facture (logos, cachet et signature du gérant) : dossier PRIVÉ, hors Git.
+    # Logos : logo_trillionx.png, logo_<code produit en minuscules>.png ; cachet_signature.png.
+    dossier_images_facture: str = "../donnees-privees/facture"
+
     # Modèle IA (étape 6) — derrière une couche d'adaptation, Groq au départ (décision D6)
     ai_provider: AIProvider = AIProvider.GROQ
     ai_model: str = Field(default="openai/gpt-oss-120b", min_length=1)
