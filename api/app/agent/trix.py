@@ -21,7 +21,12 @@ from typing import Any, Literal
 
 from app.agent.modeles import envoyer_modele, verifier_fil
 from app.agent.outils import OUTILS
-from app.agent.service import CHAMPS_ACTION_RESULTAT, ActionRefusee, proposer_action
+from app.agent.service import (
+    CHAMPS_ACTION_RESULTAT,
+    ActionRefusee,
+    proposer_action,
+    reduire_mails,
+)
 from app.catalogue import echeancier
 from app.core.auth import MembreConnecte
 from app.core.config import get_settings
@@ -823,38 +828,6 @@ def encadrer(source: str, contenu: str) -> str:
     """Présente un résultat comme une donnée ; le contenu ne peut pas fermer la balise."""
     propre = _BALISE.sub("[balise retirée]", contenu)
     return f'<donnee source="{source}">\n{propre}\n</donnee>'
-
-
-_URL = re.compile(r"https?://\S+")
-_ESPACES = re.compile(r"\s+")
-
-
-def reduire_mails(resultat: Any) -> Any:
-    """Gmail renvoie chaque mail en entier (HTML, en-têtes, pièces : des centaines de Ko). Le
-    modèle ne reçoit que l'utile : expéditeur, destinataire, objet, date et un aperçu propre,
-    plus long quand il y a peu de mails (lecture d'un fil). Jamais de pièce jointe."""
-    if not isinstance(resultat, dict) or not isinstance(resultat.get("messages"), list):
-        return resultat
-    messages = [m for m in resultat["messages"] if isinstance(m, dict)]
-    longueur = max(400, 4500 // max(len(messages), 1))
-    reduits = []
-    for m in messages:
-        apercu = m.get("messageText") or (m.get("preview") or {}).get("body") or ""
-        apercu = _ESPACES.sub(" ", _URL.sub("[lien]", str(apercu))).strip()
-        reduits.append(
-            {
-                "messageId": m.get("messageId"),
-                "threadId": m.get("threadId"),
-                "expediteur": m.get("sender"),
-                "destinataire": m.get("to"),
-                "objet": m.get("subject"),
-                "date": m.get("messageTimestamp"),
-                "non_lu": "UNREAD" in (m.get("labelIds") or []),
-                "pieces_jointes": len(m.get("attachmentList") or []),
-                "apercu": apercu[:longueur] + ("…" if len(apercu) > longueur else ""),
-            }
-        )
-    return {"messages": reduits}
 
 
 def filtrer_externe(modele: ModeleIA, resultat: Any) -> tuple[str, bool]:

@@ -234,6 +234,29 @@ def test_mails_reduits_a_l_utile():
     assert len(texte) <= MAX_DONNEE_MODELE and texte.count("Demande de devis") == 5
     assert "payload" not in texte and "piste.example" not in texte and '"non_lu": true' in texte
 
+    # Le vrai chemin : le résultat est d'abord allégé pour la base, puis relu par TRIX.
+    from app.agent.service import TAILLE_MAX_RESULTAT, alleger
+
+    brut = {
+        "messages": [{**mail, "messageId": str(i)} for i in range(5)],
+        "nextPageToken": "x",
+        "resultSizeEstimate": 201,
+    }
+    conserve = alleger(brut)
+    assert len(json.dumps(conserve, ensure_ascii=False).encode()) <= TAILLE_MAX_RESULTAT
+    texte, _ = filtrer_externe(FauxModele([]), conserve)
+    assert texte.count("Demande de devis") == 5 and "awa@client.gn" in texte
+    assert "volumineux" not in texte
+
+
+def test_gros_resultat_garde_l_utile():
+    from app.agent.service import TAILLE_MAX_RESULTAT, alleger
+
+    fichiers = {"files": [{"id": str(i), "name": f"f{i}", "desc": "x" * 5000} for i in range(80)]}
+    conserve = alleger(fichiers)
+    assert len(json.dumps(conserve).encode()) <= TAILLE_MAX_RESULTAT
+    assert conserve["files"][0]["name"] == "f0"
+
 
 def test_groq_patiente_une_fois_si_on_lui_demande(monkeypatch):
     import app.ia.modele as m

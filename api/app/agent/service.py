@@ -11,6 +11,7 @@ L'exécution est toujours autorisée par la base au dernier moment (commencer_ex
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -270,6 +271,55 @@ def reduire(valeur: Any, texte_max: int = 2000, liste_max: int = 20) -> Any:
     return valeur
 
 
+_URL = re.compile(r"https?://\S+")
+_ESPACES = re.compile(r"\s+")
+
+
+def reduire_mails(resultat: Any) -> Any:
+    """Gmail renvoie chaque mail en entier (HTML, en-têtes, pièces : des centaines de Ko). On ne
+    garde que l'utile : expéditeur, destinataire, objet, date et un aperçu propre, plus long
+    quand il y a peu de mails (lecture d'un fil). Jamais de pièce jointe. Sans effet sur un
+    résultat déjà réduit."""
+    if not isinstance(resultat, dict) or not isinstance(resultat.get("messages"), list):
+        return resultat
+    messages = [m for m in resultat["messages"] if isinstance(m, dict)]
+    if messages and all("expediteur" in m for m in messages):
+        return resultat
+    longueur = max(400, 4500 // max(len(messages), 1))
+    reduits = []
+    for m in messages:
+        apercu = m.get("messageText") or (m.get("preview") or {}).get("body") or ""
+        apercu = _ESPACES.sub(" ", _URL.sub("[lien]", str(apercu))).strip()
+        reduits.append(
+            {
+                "messageId": m.get("messageId"),
+                "threadId": m.get("threadId"),
+                "expediteur": m.get("sender"),
+                "destinataire": m.get("to"),
+                "objet": m.get("subject"),
+                "date": m.get("messageTimestamp"),
+                "non_lu": "UNREAD" in (m.get("labelIds") or []),
+                "pieces_jointes": len(m.get("attachmentList") or []),
+                "apercu": apercu[:longueur] + ("…" if len(apercu) > longueur else ""),
+            }
+        )
+    return {"messages": reduits}
+
+
+def alleger(resultat: Any) -> Any:
+    """Réduit un résultat d'outil avant de le conserver, en gardant toujours l'utile : mails
+    résumés, puis textes et listes raccourcis de plus en plus fort."""
+    resultat = reduire_mails(resultat)
+    for texte_max, liste_max in ((2000, 20), (500, 15), (200, 10)):
+        if _taille(resultat) <= TAILLE_MAX_RESULTAT:
+            return resultat
+        resultat = reduire(resultat, texte_max, liste_max)
+    if _taille(resultat) <= TAILLE_MAX_RESULTAT:
+        return resultat
+    cles = sorted(resultat)[:20] if isinstance(resultat, dict) else []
+    return {"resume": "résultat volumineux non conservé", "cles": cles}
+
+
 def executer_action(sb: Supabase, action_id: str) -> str:
     """Exécute une action si la base l'autorise. Renvoie le statut final ou la raison du refus."""
     autorisation = sb.system.rpc("commencer_execution", {"p_action_id": action_id})
@@ -321,10 +371,7 @@ def executer_action(sb: Supabase, action_id: str) -> str:
                 "p_reessayer": False,
             },
         )
-    if _taille(resultat) > TAILLE_MAX_RESULTAT:
-        resultat = reduire(resultat)
-        if _taille(resultat) > TAILLE_MAX_RESULTAT:
-            resultat = {"resume": "résultat volumineux non conservé", "cles": sorted(resultat)[:20]}
+    resultat = alleger(resultat)
     return sb.system.rpc(
         "terminer_execution", {"p_action_id": action_id, "p_succes": True, "p_resultat": resultat}
     )
