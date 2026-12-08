@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     premier_admin_nom: str = "Administrateur"
     premier_admin_mot_de_passe: SecretStr | None = None
 
+    # Hébergement à un seul service (offre gratuite) : la tâche de fond tourne dans l'API.
+    tache_de_fond_integree: bool = False
+
     # Images de la facture (logos, cachet et signature du gérant) : dossier PRIVÉ, hors Git.
     # Logos : logo_trillionx.png, logo_<code produit en minuscules>.png ; cachet_signature.png.
     dossier_images_facture: str = "../donnees-privees/facture"

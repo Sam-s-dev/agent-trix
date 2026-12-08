@@ -10,7 +10,10 @@ Deux façons d'appeler, jamais mélangées :
        autorisées par la base, écrire les messages des conversations (après vérification de
        propriété avec le jeton du membre) ;
     4. tâche de fond : file d'actions, rappels et expirations, surveillance (résumé du matin,
-       mails importants : signalements uniquement, jamais d'envoi).
+       mails importants : signalements uniquement, jamais d'envoi) ;
+    5. factures : LIRE les images d'identité (logos, cachet et signature du gérant) dans le
+       stockage privé « facture-identite », qu'aucun membre ne peut lire directement. Lecture
+       seule ; le cachet n'est dessiné que sur une facture approuvée (quatre yeux).
 """
 
 from dataclasses import dataclass
@@ -126,6 +129,15 @@ class Supabase:
     @property
     def system(self) -> "RestClient":
         return RestClient(self, {"apikey": self._secret})
+
+    def identite_facture(self, nom: str) -> bytes:
+        """Tâche système 5 : lit une image d'identité des factures (lecture seule)."""
+        reponse = self._requete(
+            "GET",
+            f"/storage/v1/object/facture-identite/{nom}",
+            {"apikey": self._secret, "Authorization": f"Bearer {self._secret}"},
+        )
+        return reponse.content
 
     def admin_creer_utilisateur(self, email: str, mot_de_passe: str, nom: str) -> str:
         reponse = self._requete(

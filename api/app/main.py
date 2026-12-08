@@ -1,6 +1,9 @@
 """Point d'entrée de l'API TRIX."""
 
 import logging
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,6 +32,7 @@ from app.routes import (
     skills,
     trix,
 )
+from app.worker import boucle
 
 log = logging.getLogger("trix")
 
@@ -37,9 +41,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     docs_enabled = not settings.is_production
 
+    @asynccontextmanager
+    async def _cycle_de_vie(_: FastAPI) -> AsyncIterator[None]:
+        # Hébergement gratuit à un seul service : la tâche de fond tourne dans l'API.
+        arret = threading.Event()
+        fil = None
+        if settings.tache_de_fond_integree:
+            fil = threading.Thread(target=boucle, args=(arret,), name="tache-de-fond", daemon=True)
+            fil.start()
+        yield
+        arret.set()
+        if fil:
+            fil.join(timeout=5)
+
     app = FastAPI(
         title="TRIX API",
         version="0.1.0",
+        lifespan=_cycle_de_vie,
         debug=False,  # jamais de trace d'erreur renvoyée au client
         docs_url="/docs" if docs_enabled else None,
         redoc_url=None,

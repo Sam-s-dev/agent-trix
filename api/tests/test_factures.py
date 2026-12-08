@@ -90,6 +90,47 @@ def _facture(statut: str) -> dict:
     }
 
 
+class _FauxStockage:
+    """Stockage privé « facture-identite » simulé (tâche système 5)."""
+
+    def __init__(self, fichiers: dict[str, bytes]) -> None:
+        self.fichiers = fichiers
+        self.lus: list[str] = []
+
+    def identite_facture(self, nom: str) -> bytes:
+        from app.core.supabase import ErreurBase
+
+        self.lus.append(nom)
+        if nom not in self.fichiers:
+            raise ErreurBase(404, "", "absent")
+        return self.fichiers[nom]
+
+
+def test_images_lues_dans_le_stockage_prive_en_production(tmp_path, monkeypatch):
+    import app.routes.factures as f
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "dossier_images_facture", str(tmp_path / "absent"))
+    monkeypatch.setattr(f, "_CACHE_IMAGES", tmp_path / "cache")
+    stockage = _FauxStockage({"cachet_signature.png": b"PNG-cachet"})
+    dossier = f.dossier_images(stockage, "ORD")
+    assert (dossier / "cachet_signature.png").read_bytes() == b"PNG-cachet"
+    assert "logo_ord.png" in stockage.lus  # logo produit facultatif : absent, sans erreur
+
+
+def test_pas_d_archive_de_facture_emise_sans_cachet(tmp_path, monkeypatch):
+    import app.routes.factures as f
+    from app.core.config import get_settings
+    from app.core.supabase import ErreurBase
+
+    monkeypatch.setattr(get_settings(), "dossier_images_facture", str(tmp_path / "absent"))
+    monkeypatch.setattr(f, "_CACHE_IMAGES", tmp_path / "cache")
+    facture = {"statut": "emise", "document_id": None}
+    with pytest.raises(ErreurBase) as erreur:
+        f.classer_pdf(_FauxStockage({}), None, facture)
+    assert "cachet" in erreur.value.message
+
+
 def test_cachet_seulement_apres_approbation(tmp_path: Path):
     from PIL import Image
 

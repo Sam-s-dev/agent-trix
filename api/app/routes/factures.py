@@ -7,6 +7,7 @@ facturation ; le PDF téléchargé reflète toujours les paiements à jour.
 """
 
 import hashlib
+import tempfile
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -183,21 +184,43 @@ def lire_facture(db: RestClient, ident: UUID | str, moi: str) -> dict[str, Any]:
     return _vue(lignes[0], _paiements(db, [str(ident)]).get(str(ident), []), moi)
 
 
-def dossier_images() -> Path:
-    dossier = Path(get_settings().dossier_images_facture)
-    return dossier if dossier.is_absolute() else Path(__file__).resolve().parents[2] / dossier
+CACHET = "cachet_signature.png"
+_CACHE_IMAGES = Path(tempfile.gettempdir()) / "trix-facture"
 
 
-def pdf_de(db: RestClient, facture: dict[str, Any]) -> bytes:
+def dossier_images(sb: Supabase, code: str | None) -> Path:
+    """Dossier des logos, cachet et signature : le dossier privé local s'il existe
+    (développement), sinon une copie lue dans le stockage privé « facture-identite »
+    (production, tâche système 5), gardée dans un dossier temporaire du serveur."""
+    local = Path(get_settings().dossier_images_facture)
+    if not local.is_absolute():
+        local = Path(__file__).resolve().parents[2] / local
+    if (local / CACHET).is_file():
+        return local
+    _CACHE_IMAGES.mkdir(mode=0o700, exist_ok=True)
+    noms = ["logo_trillionx.png", CACHET] + ([f"logo_{code.lower()}.png"] if code else [])
+    for nom in noms:
+        fichier = _CACHE_IMAGES / nom
+        if fichier.is_file():
+            continue
+        try:
+            fichier.write_bytes(sb.identite_facture(nom))
+        except ErreurBase:
+            continue  # image absente : la facture se dessine sans elle (logo produit facultatif)
+    return _CACHE_IMAGES
+
+
+def pdf_de(sb: Supabase, db: RestClient, facture: dict[str, Any]) -> bytes:
     produits = db.select(
         "products",
         {"select": "name,code,facture_libelle_client", "id": f"eq.{facture['product_id']}"},
     )
+    produit = produits[0] if produits else {}
     return rendre_pdf(
         facture,
-        produits[0] if produits else {},
+        produit,
         facture["paiements"],
-        dossier_images(),
+        dossier_images(sb, produit.get("code")),
         facture["conditions"],
     )
 
@@ -206,8 +229,16 @@ def classer_pdf(sb: Supabase, membre: MembreConnecte, facture: dict[str, Any]) -
     """Range le PDF de la facture émise (cachet, signature) dans l'archive, verrouillé."""
     if facture["statut"] != "emise" or facture["document_id"]:
         return
+    if not (dossier_images(sb, None) / CACHET).is_file():
+        # Jamais de facture émise archivée sans le cachet : on réessaiera (« Classer le PDF »).
+        raise ErreurBase(
+            status=503,
+            code="P0001",
+            message="Le cachet du gérant est introuvable sur le serveur : le PDF sera classé "
+            "dès qu'il sera déposé.",
+        )
     db = _db(membre, sb)
-    contenu = pdf_de(db, facture)
+    contenu = pdf_de(sb, db, facture)
     document_id = str(uuid.uuid4())
     chemin = f"facturation/{document_id}/{facture['numero']}.pdf"
     sb.stockage_deposer(membre.jeton, SEAU, chemin, contenu, "application/pdf")
@@ -435,7 +466,7 @@ def pdf(ident: UUID, membre: Membre, sb: SB) -> Response:
     facture = lire_facture(db, ident, membre.id)
     nom = (facture["numero"] or f"brouillon-{str(ident)[:8]}") + ".pdf"
     return Response(
-        pdf_de(db, facture),
+        pdf_de(sb, db, facture),
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{nom}"',
