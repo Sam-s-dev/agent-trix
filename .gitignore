@@ -13,6 +13,8 @@ service-account*.json
 # --- Documents internes (spécification d'origine) : hors dépôt ---
 agent.txt
 *.pdf
+# Données commerciales privées (référentiel, tarifs, modèles de factures) : chargées en base, jamais publiées
+donnees-privees/
 # Image d'origine déposée à la racine (la copie utilisée est dans web/src/assets)
 /e4e5e6c2ca7f6a95789b90c06fde5e4d.jpg
 /Embl*me bleu en boucle fluide.png

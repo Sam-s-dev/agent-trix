@@ -48,6 +48,62 @@ export interface Produit {
   archived_at: string | null;
 }
 
+export interface Echeance {
+  libelle: string;
+  montant_gnf: number;
+}
+
+export type TypeAcompte = "aucun" | "pourcentage" | "montant";
+
+export interface Formule {
+  id: string;
+  product_id: string;
+  name: string;
+  public_cible: "tous" | "entreprise" | "particulier";
+  prix_gnf: number;
+  periodicite: "unique" | "mois" | "an";
+  contenu: string[];
+  recommandee: boolean;
+  acompte_type: TypeAcompte;
+  acompte_valeur: number;
+  acompte_moment: string;
+  solde_mois: number;
+  position: number;
+  archived_at: string | null;
+  echeancier: Echeance[];
+}
+
+export interface Objection {
+  objection: string;
+  reponse: string;
+}
+
+export interface FicheProduit extends Produit {
+  code: string | null;
+  statut: "disponible" | "en_lancement";
+  resume: string;
+  clients: string;
+  probleme: string;
+  avantages: string[];
+  distinction: string;
+  hors_ligne: "total" | "partiel" | "non" | "a_verifier";
+  objections: Objection[];
+  mise_en_place: string;
+  a_venir: string[];
+  references_clients: string;
+  references_autorisees: boolean;
+  formules: Formule[];
+}
+
+export const PERIODES: Record<Formule["periodicite"], string> = { unique: "en une fois", mois: "par mois", an: "par an" };
+export const PUBLICS: Record<Formule["public_cible"], string> = { tous: "Tous", entreprise: "Entreprises", particulier: "Particuliers" };
+export const HORS_LIGNE: Record<FicheProduit["hors_ligne"], string> = {
+  total: "100 % hors ligne",
+  partiel: "En partie hors ligne",
+  non: "Connexion nécessaire",
+  a_verifier: "Hors ligne : à vérifier",
+};
+
 export interface Etape {
   id: string;
   name: string;

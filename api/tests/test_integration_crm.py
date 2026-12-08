@@ -212,6 +212,70 @@ def test_gestion_produits_et_etapes(api, equipe):  # noqa: F811
     assert r.status_code == 409
 
 
+def test_catalogue_fiches_formules_et_echeanciers(api, equipe):  # noqa: F811
+    com1, resp = equipe["com1"]["jeton"], equipe["resp"]["jeton"]
+    ident = api.post(
+        "/crm/produits", headers=h(resp), json={"name": f"Produit {_lettres()}", "position": 7}
+    ).json()["id"]
+
+    # Fiche : seul le responsable la modifie ; listes et objections validées.
+    fiche = {
+        "resume": "Logiciel de test.",
+        "avantages": ["Rapide", "Hors ligne"],
+        "objections": [{"objection": "Trop cher ?", "reponse": "Paiement échelonné."}],
+        "hors_ligne": "total",
+        "a_venir": ["Boutique en ligne"],
+    }
+    url = f"/crm/produits/{ident}/fiche"
+    assert api.patch(url, headers=h(com1), json=fiche).status_code == 404
+    r = api.patch(url, headers=h(resp), json=fiche)
+    assert r.status_code == 200, r.text
+    assert r.json()["objections"][0]["reponse"] == "Paiement échelonné."
+    mauvaise = {"objections": [{"objection": "x", "reponse": "y", "intrus": "z"}]}
+    assert api.patch(url, headers=h(resp), json=mauvaise).status_code == 422
+
+    # Formule : prix et échéancier calculé par le serveur.
+    formule = {
+        "name": "Licence",
+        "prix_gnf": 7_000_000,
+        "periodicite": "unique",
+        "acompte_type": "pourcentage",
+        "acompte_valeur": 45,
+        "acompte_moment": "après l'installation",
+        "solde_mois": 4,
+    }
+    url = f"/crm/produits/{ident}/formules"
+    assert api.post(url, headers=h(com1), json=formule).status_code in (403, 404)
+    r = api.post(url, headers=h(resp), json=formule)
+    assert r.status_code == 201, r.text
+    f = r.json()
+    assert [e["montant_gnf"] for e in f["echeancier"]] == [3_150_000] + [962_500] * 4
+    assert api.post(url, headers=h(resp), json=formule).status_code == 409  # doublon
+
+    # Incohérences refusées, par l'API comme par la base.
+    for mauvais in (
+        {"acompte_type": "pourcentage", "acompte_valeur": 120},
+        {"acompte_type": "montant", "acompte_valeur": 9_000_000},
+        {"acompte_type": "aucun", "acompte_valeur": 0, "solde_mois": 3},
+    ):
+        r = api.patch(f"/crm/formules/{f['id']}", headers=h(resp), json=mauvais)
+        assert r.status_code == 422, mauvais
+
+    # Le commercial ne change pas un prix ; le responsable, si (journalisé par la base).
+    r = api.patch(f"/crm/formules/{f['id']}", headers=h(com1), json={"prix_gnf": 1})
+    assert r.status_code == 404
+    r = api.patch(f"/crm/formules/{f['id']}", headers=h(resp), json={"prix_gnf": 8_000_000})
+    assert r.status_code == 200 and r.json()["echeancier"][0]["montant_gnf"] == 3_600_000
+
+    # Tout membre lit le catalogue ; une formule archivée disparaît, puis revient.
+    produit = next(p for p in api.get("/crm/catalogue", headers=h(com1)).json() if p["id"] == ident)
+    assert produit["formules"][0]["prix_gnf"] == 8_000_000
+    assert api.post(f"/crm/formules/{f['id']}/archiver", headers=h(resp)).status_code == 200
+    produit = next(p for p in api.get("/crm/catalogue", headers=h(com1)).json() if p["id"] == ident)
+    assert produit["formules"] == []
+    assert api.post(f"/crm/formules/{f['id']}/restaurer", headers=h(resp)).status_code == 200
+
+
 def _entreprise(api, jeton: str) -> str:  # noqa: F811
     r = api.post(
         "/crm/entreprises",

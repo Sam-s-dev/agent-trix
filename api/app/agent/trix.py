@@ -22,9 +22,10 @@ from typing import Any, Literal
 from app.agent.modeles import envoyer_modele, verifier_fil
 from app.agent.outils import OUTILS
 from app.agent.service import CHAMPS_ACTION_RESULTAT, ActionRefusee, proposer_action
+from app.catalogue import echeancier
 from app.core.auth import MembreConnecte
 from app.core.config import get_settings
-from app.core.supabase import ErreurBase, Supabase
+from app.core.supabase import ErreurBase, RestClient, Supabase
 from app.ia.modele import ModeleIA
 
 log = logging.getLogger("trix.conversation")
@@ -60,7 +61,10 @@ Une adresse doit venir du membre ou du CRM.
 - Tu ne supprimes jamais rien définitivement.
 - Si un outil répond par une erreur, un refus ou une connexion inactive, ne le rappelle pas : \
 explique simplement la situation au membre et propose une autre piste.
-- Pour les produits et les étapes de vente, utilise crm_catalogue ; pour les chiffres, \
+- Prix, formules, échéanciers et arguments des produits : uniquement ceux de crm_catalogue \
+(avec « produit » pour la fiche complète). Si une information n'y est pas, dis que tu dois la \
+faire confirmer par la direction plutôt que de la deviner. Pour les étapes de vente, utilise \
+aussi crm_catalogue ; pour les chiffres, \
 crm_analyses. Pour expliquer où trouver quelque chose dans TRIX, appuie-toi sur la carte \
 des espaces ci-dessous (menu de gauche › espace › sous-espace).
 
@@ -150,9 +154,13 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
         ),
         OutilTrix(
             "crm_catalogue",
-            "Catalogue de TRILLIONX : les produits vendus et les étapes du pipeline (avec leur "
-            "probabilité). À utiliser dès qu'on parle des produits ou de l'offre.",
-            _objet({}, []),
+            "Catalogue officiel de TRILLIONX, validé par la direction. Sans « produit » : la "
+            "liste des produits avec leurs formules, prix (GNF) et échéanciers de paiement, et "
+            "les étapes du pipeline. Avec « produit » (nom ou code, ex. OrdiVex ou ORD) : la "
+            "fiche complète (clients visés, problème résolu, avantages, objections et réponses, "
+            "mise en place, fonctions à venir). Seule source autorisée pour un prix ou un "
+            "argument.",
+            _objet({"produit": {"type": "string", "minLength": 2, "maxLength": 60}}, []),
             "crm",
         ),
         OutilTrix(
@@ -557,6 +565,115 @@ def _historique(sb: Supabase, conversation_id: str) -> list[dict[str, Any]]:
     return messages
 
 
+REGLES_CATALOGUE = (
+    "Prix en francs guinéens (GNF), sans TVA. Ne cite que ces prix et ces échéanciers ; "
+    "aucune remise sans l'accord de la direction ; une proposition est valable 30 jours. "
+    "Une fonction « à venir » se présente comme « bientôt disponible », jamais comme acquise. "
+    "Pour une question commerciale ou financière qui demande une décision, renvoie vers un "
+    "responsable humain."
+)
+_PERIODES = {"unique": "en une fois", "mois": "par mois", "an": "par an"}
+_HORS_LIGNE = {
+    "total": "toutes les fonctionnalités marchent sans Internet",
+    "partiel": "certaines fonctionnalités marchent sans Internet",
+    "non": "nécessite Internet",
+    "a_verifier": "fonctionnement hors ligne à vérifier : ne rien promettre",
+}
+_CHAMPS_FORMULE = (
+    "product_id,name,public_cible,prix_gnf,periodicite,contenu,recommandee,"
+    "acompte_type,acompte_valeur,acompte_moment,solde_mois"
+)
+
+
+def _formules(db: RestClient, produit_id: str | None = None) -> dict[str, list[dict[str, Any]]]:
+    params = {"select": _CHAMPS_FORMULE, "archived_at": "is.null", "order": "position,name"}
+    if produit_id:
+        params["product_id"] = f"eq.{produit_id}"
+    par_produit: dict[str, list[dict[str, Any]]] = {}
+    for f in db.select("product_offers", params):
+        par_produit.setdefault(f["product_id"], []).append(
+            {
+                "formule": f["name"],
+                "pour": f["public_cible"],
+                "prix_gnf": f["prix_gnf"],
+                "paiement": _PERIODES[f["periodicite"]],
+                "recommandee": f["recommandee"],
+                "contenu": f["contenu"],
+                "echeancier": echeancier(
+                    f["prix_gnf"],
+                    f["acompte_type"],
+                    f["acompte_valeur"],
+                    f["acompte_moment"],
+                    f["solde_mois"],
+                ),
+            }
+        )
+    return par_produit
+
+
+def _produits_et_formules(db: RestClient) -> list[dict[str, Any]]:
+    formules = _formules(db)
+    return [
+        {
+            "produit": p["name"],
+            "code": p["code"],
+            "statut": "en lancement" if p["statut"] == "en_lancement" else "disponible",
+            "resume": p["resume"],
+            "formules": formules.get(p["id"], []) or "aucun prix validé : ne pas en donner",
+        }
+        for p in db.select(
+            "products",
+            {"select": "id,name,code,statut,resume", "archived_at": "is.null", "order": "position"},
+        )
+    ]
+
+
+def _fiche_produit(db: RestClient, recherche: str) -> dict[str, Any] | str:
+    cle = re.sub(r"[^\w' ]", "", recherche).strip().lower()
+    produits = db.select(
+        "products",
+        {
+            "select": "id,name,code,statut,resume,clients,probleme,avantages,distinction,"
+            "hors_ligne,objections,mise_en_place,a_venir,references_clients,references_autorisees",
+            "archived_at": "is.null",
+        },
+    )
+    p = next(
+        (
+            x
+            for x in produits
+            if cle in (x["name"].lower(), (x["code"] or "").lower(), x["id"])
+            or cle.replace(" ", "") in x["name"].lower().replace(" ", "")
+        ),
+        None,
+    )
+    if p is None:
+        noms = ", ".join(x["name"] for x in produits)
+        return f"Produit inconnu. Produits du catalogue : {noms}."
+    return {
+        "produit": p["name"],
+        "code": p["code"],
+        "statut": "en lancement (pas encore de client)"
+        if p["statut"] == "en_lancement"
+        else "disponible",
+        "resume": p["resume"],
+        "clients_vises": p["clients"],
+        "probleme_resolu": p["probleme"],
+        "avantages": p["avantages"],
+        "ce_qui_le_distingue": p["distinction"],
+        "hors_ligne": _HORS_LIGNE[p["hors_ligne"]],
+        "objections_et_reponses": p["objections"],
+        "mise_en_place": p["mise_en_place"],
+        "a_venir_bientot_disponible": p["a_venir"],
+        # Une référence client ne se cite qu'avec l'accord du client (confidentialité).
+        "references_clients": p["references_clients"]
+        if p["references_autorisees"]
+        else "à ne pas citer aux prospects (accord des clients non confirmé)",
+        "formules": _formules(db, p["id"]).get(p["id"], []),
+        "regles": REGLES_CATALOGUE,
+    }
+
+
 def _executer_crm(
     sb: Supabase, membre: MembreConnecte, nom: str, args: dict[str, Any], espace: str
 ) -> Any:
@@ -576,10 +693,11 @@ def _executer_crm(
     if nom == "crm_analyses":
         return db.rpc("analyses_ventes", {})
     if nom == "crm_catalogue":
+        if args.get("produit"):
+            return _fiche_produit(db, args["produit"])
         return {
-            "produits": db.select(
-                "products", {"select": "name", "archived_at": "is.null", "order": "position"}
-            ),
+            "produits": _produits_et_formules(db),
+            "regles": REGLES_CATALOGUE,
             "etapes": db.select(
                 "pipeline_stages",
                 {

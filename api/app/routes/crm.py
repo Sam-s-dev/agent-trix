@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.catalogue import Echeance, echeancier
 from app.core.auth import MembreConnecte, membre_connecte
 from app.core.erreurs import http_depuis_base
 from app.core.securite import normaliser_email
@@ -492,6 +493,230 @@ def supprimer_etape(ident: IdReferentiel, membre: Membre, sb: SB) -> EtapeVue:
 @router.post("/etapes/{ident}/restaurer")
 def restaurer_etape(ident: IdReferentiel, membre: Membre, sb: SB) -> EtapeVue:
     return _restaurer(_db(membre, sb), "pipeline_stages", EtapeVue, ident)
+
+
+# ------------------------------------------------------------------------------- catalogue
+# Fiches produits et formules validées par la direction. Lecture : tout membre actif ;
+# modification : droit « total » sur « Catalogue produits et tarifs » (décidé par la base).
+# L'échéancier est calculé ici (règle déterministe), jamais par le modèle.
+Texte = Annotated[str, Field(max_length=3000)]
+Puce = Annotated[str, Field(min_length=1, max_length=400)]
+
+
+class Objection(_Base):
+    objection: str = Field(min_length=1, max_length=300)
+    reponse: str = Field(min_length=1, max_length=1500)
+
+
+class FicheProduitModification(_Modification):
+    code: str | None = Field(default=None, pattern=r"^[A-Z]{2,5}$")
+    statut: Literal["disponible", "en_lancement"] | None = None
+    resume: str | None = Field(default=None, max_length=600)
+    clients: Texte | None = None
+    probleme: Texte | None = None
+    avantages: list[Puce] | None = Field(default=None, max_length=12)
+    distinction: Texte | None = None
+    hors_ligne: Literal["total", "partiel", "non", "a_verifier"] | None = None
+    objections: list[Objection] | None = Field(default=None, max_length=20)
+    mise_en_place: Texte | None = None
+    a_venir: list[Puce] | None = Field(default=None, max_length=10)
+    references_clients: str | None = Field(default=None, max_length=2000)
+    references_autorisees: bool | None = None
+
+
+class FicheProduitVue(BaseModel):
+    id: str
+    name: str
+    position: int
+    code: str | None
+    statut: str
+    resume: str
+    clients: str
+    probleme: str
+    avantages: list[str]
+    distinction: str
+    hors_ligne: str
+    objections: list[dict[str, str]]
+    mise_en_place: str
+    a_venir: list[str]
+    references_clients: str
+    references_autorisees: bool
+    archived_at: datetime | None
+
+
+PublicCible = Literal["tous", "entreprise", "particulier"]
+Periodicite = Literal["unique", "mois", "an"]
+TypeAcompte = Literal["aucun", "pourcentage", "montant"]
+PrixGnf = Annotated[int, Field(ge=0, le=100_000_000_000)]
+Contenu = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class _FormuleChamps(_Base):
+    public_cible: PublicCible | None = None
+    contenu: list[Contenu] | None = Field(default=None, max_length=15)
+    recommandee: bool | None = None
+    acompte_type: TypeAcompte | None = None
+    acompte_valeur: int | None = Field(default=None, ge=0, le=100_000_000_000)
+    acompte_moment: str | None = Field(default=None, max_length=200)
+    solde_mois: int | None = Field(default=None, ge=0, le=24)
+    position: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class FormuleCreation(_FormuleChamps):
+    name: str = Field(min_length=1, max_length=80)
+    prix_gnf: PrixGnf
+    periodicite: Periodicite
+
+
+class FormuleModification(_FormuleChamps, _Modification):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    prix_gnf: PrixGnf | None = None
+    periodicite: Periodicite | None = None
+
+
+class FormuleVue(BaseModel):
+    id: UUID
+    product_id: str
+    name: str
+    public_cible: str
+    prix_gnf: int
+    periodicite: str
+    contenu: list[str]
+    recommandee: bool
+    acompte_type: TypeAcompte
+    acompte_valeur: int
+    acompte_moment: str
+    solde_mois: int
+    position: int
+    archived_at: datetime | None
+
+
+class FormuleCatalogue(FormuleVue):
+    echeancier: list[Echeance]
+
+
+class ProduitCatalogue(FicheProduitVue):
+    formules: list[FormuleCatalogue]
+
+
+def avec_echeancier(formule: FormuleVue) -> FormuleCatalogue:
+    return FormuleCatalogue(
+        **formule.model_dump(),
+        echeancier=echeancier(
+            formule.prix_gnf,
+            formule.acompte_type,
+            formule.acompte_valeur,
+            formule.acompte_moment,
+            formule.solde_mois,
+        ),
+    )
+
+
+def lire_catalogue(db: RestClient, archives: bool = False) -> list[ProduitCatalogue]:
+    """Le catalogue complet, tel que la base le montre au membre (RLS)."""
+    try:
+        produits = db.select(
+            "products",
+            {
+                "select": _champs(FicheProduitVue),
+                "order": "position,name",
+                **_filtre_archives(archives),
+            },
+        )
+        formules = db.select(
+            "product_offers",
+            {"select": _champs(FormuleVue), "order": "position,name", **_filtre_archives(archives)},
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+    par_produit: dict[str, list[FormuleCatalogue]] = {}
+    for ligne in formules:
+        par_produit.setdefault(ligne["product_id"], []).append(avec_echeancier(FormuleVue(**ligne)))
+    return [ProduitCatalogue(**p, formules=par_produit.get(p["id"], [])) for p in produits]
+
+
+@router.get("/catalogue")
+def catalogue(membre: Membre, sb: SB, archives: bool = False) -> list[ProduitCatalogue]:
+    return lire_catalogue(_db(membre, sb), archives)
+
+
+@router.patch("/produits/{ident}/fiche")
+def modifier_fiche_produit(
+    ident: IdReferentiel, corps: FicheProduitModification, membre: Membre, sb: SB
+) -> FicheProduitVue:
+    return _modifier(
+        _db(membre, sb),
+        "products",
+        FicheProduitVue,
+        ident,
+        corps.model_dump(mode="json", exclude_unset=True),
+        "Un autre produit porte déjà ce code.",
+    )
+
+
+def _formule_coherente(valeurs: dict[str, Any]) -> None:
+    """Contrôle lisible avant la base (qui refuse de toute façon une formule incohérente)."""
+    type_ = valeurs.get("acompte_type", "aucun")
+    valeur = valeurs.get("acompte_valeur", 0)
+    if type_ == "aucun" and (valeur or valeurs.get("solde_mois", 0)):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Sans acompte, le paiement se fait en une fois : pas de montant ni de mensualités.",
+        )
+    if type_ == "pourcentage" and not 1 <= valeur <= 100:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "L'acompte doit être entre 1 et 100 %."
+        )
+    if type_ == "montant" and not 1 <= valeur <= valeurs.get("prix_gnf", 0):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "L'acompte ne peut pas dépasser le prix."
+        )
+
+
+@router.post("/produits/{ident}/formules", status_code=status.HTTP_201_CREATED)
+def creer_formule(
+    ident: IdReferentiel, corps: FormuleCreation, membre: Membre, sb: SB
+) -> FormuleCatalogue:
+    valeurs = {"product_id": ident, **corps.model_dump(mode="json", exclude_none=True)}
+    _formule_coherente(valeurs)
+    try:
+        lignes = _db(membre, sb).insert("product_offers", valeurs)
+    except ErreurBase as err:
+        raise http_depuis_base(err, "Cette formule existe déjà pour ce produit.") from None
+    if not lignes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Votre rôle ne permet pas cette action.")
+    return avec_echeancier(FormuleVue(**{k: lignes[0][k] for k in FormuleVue.model_fields}))
+
+
+@router.patch("/formules/{ident}")
+def modifier_formule(
+    ident: UUID, corps: FormuleModification, membre: Membre, sb: SB
+) -> FormuleCatalogue:
+    db = _db(membre, sb)
+    valeurs = corps.model_dump(mode="json", exclude_unset=True)
+    actuelle = _lister(db, "product_offers", FormuleVue, {"id": f"eq.{ident}"})
+    if not actuelle:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Formule introuvable.")
+    _formule_coherente({**actuelle[0].model_dump(), **valeurs})
+    formule = _modifier(
+        db,
+        "product_offers",
+        FormuleVue,
+        ident,
+        valeurs,
+        "Cette formule existe déjà pour ce produit.",
+    )
+    return avec_echeancier(formule)
+
+
+@router.post("/formules/{ident}/archiver")
+def archiver_formule(ident: UUID, membre: Membre, sb: SB) -> FormuleCatalogue:
+    return avec_echeancier(_archiver(_db(membre, sb), "product_offers", FormuleVue, ident))
+
+
+@router.post("/formules/{ident}/restaurer")
+def restaurer_formule(ident: UUID, membre: Membre, sb: SB) -> FormuleCatalogue:
+    return avec_echeancier(_restaurer(_db(membre, sb), "product_offers", FormuleVue, ident))
 
 
 # ------------------------------------------------------------------------------- entreprises
