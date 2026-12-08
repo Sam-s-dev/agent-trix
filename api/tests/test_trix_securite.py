@@ -7,7 +7,15 @@ import pytest
 
 from app.agent.outils import OUTILS
 from app.agent.service import reduire
-from app.agent.trix import OUTILS_TRIX, ArgumentsInvalides, encadrer, valider_arguments
+from app.agent.trix import (
+    OUTILS_GOOGLE_COMPLETS,
+    OUTILS_TRIX,
+    ArgumentsInvalides,
+    _disponible,
+    boites_evoquees,
+    encadrer,
+    valider_arguments,
+)
 from app.ia.modele import Groq, ModeleIndisponible, decouper
 from tests.conftest import make_settings
 
@@ -57,6 +65,48 @@ def test_envois_et_lectures_passent_par_le_classement():
 def test_arguments_du_modele_valides_par_le_serveur(arguments, message):
     with pytest.raises(ArgumentsInvalides, match=message):
         valider_arguments(OUTILS_TRIX["GMAIL_SEND_EMAIL"], arguments)
+
+
+def test_actions_google_completes_classees_par_le_serveur():
+    for outil in OUTILS_GOOGLE_COMPLETS:
+        assert outil.nom in OUTILS_TRIX and outil.genre == "action", outil.nom
+        assert OUTILS[outil.nom].niveau_base != "interdit", outil.nom
+    # Ce qui sort de l'entreprise ou modifie un contenu existant demande une approbation.
+    for nom in (
+        "GMAIL_FORWARD_MESSAGE",
+        "GOOGLEDRIVE_CREATE_PERMISSION",
+        "GOOGLEDOCS_REPLACE_ALL_TEXT",
+        "GOOGLESHEETS_VALUES_UPDATE",
+        "GOOGLECALENDAR_PATCH_EVENT",
+    ):
+        assert OUTILS[nom].niveau_base == "grand", nom
+
+
+def test_partage_drive_et_valeurs_bornees():
+    partage = OUTILS_TRIX["GOOGLEDRIVE_CREATE_PERMISSION"]
+    base = {"file_id": "1AbCdEfGhIjKlMnOp", "email_address": "a@b.gn", "resume": "partager"}
+    with pytest.raises(ArgumentsInvalides):
+        valider_arguments(partage, json.dumps({**base, "role": "owner"}))
+    assert valider_arguments(partage, json.dumps({**base, "role": "reader"}))["role"] == "reader"
+    assert "transfer_ownership" not in partage.parametres["properties"]
+
+
+def test_outils_avances_proposes_seulement_quand_on_en_parle():
+    actifs = {"gmail", "googlecalendar", "googledrive", "googledocs", "googlesheets"}
+
+    def proposes(phrase: str) -> set[str]:
+        evoquees = boites_evoquees([phrase])
+        return {n for n, o in OUTILS_TRIX.items() if _disponible(o, actifs, evoquees)}
+
+    simple = proposes("Bonjour TRIX")
+    assert not simple & {o.nom for o in OUTILS_GOOGLE_COMPLETS}
+    assert "GMAIL_FETCH_EMAILS" in simple  # la lecture de base reste toujours là
+    assert "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND" in proposes("ajoute une ligne au tableur")
+    assert "GOOGLEDRIVE_CREATE_FOLDER" in proposes("crée un dossier sur le drive")
+    # Budget de jetons : même tout évoqué, les schémas restent raisonnables pour Groq.
+    tout = proposes("mail agenda drive document tableur")
+    taille = sum(len(json.dumps(OUTILS_TRIX[n].schema())) for n in tout)
+    assert taille < 30_000
 
 
 def test_nombres_et_bornes():

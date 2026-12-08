@@ -89,7 +89,12 @@ def test_invites_et_partage_extraits_par_le_serveur():
 
 def test_trix_ne_voit_aucun_outil_google_dangereux():
     noms = set(OUTILS_TRIX)
-    assert not any(m in n for n in noms for m in ("DELETE", "PERMISSION", "CLEAR", "TRASH"))
+    # Jamais de suppression définitive ni de corbeille vidée : la corbeille seule, récupérable.
+    assert not any(m in n for n in noms for m in ("DELETE", "CLEAR", "EMPTY_TRASH"))
+    assert {n for n in noms if "TRASH" in n} <= {"GMAIL_MOVE_TO_TRASH", "GOOGLEDRIVE_TRASH_FILE"}
+    # Donner accès à un fichier : toujours une approbation, jamais la propriété.
+    assert OUTILS["GOOGLEDRIVE_CREATE_PERMISSION"].niveau_base == "grand"
+    assert OUTILS_TRIX["GOOGLEDRIVE_CREATE_PERMISSION"].fixes["transfer_ownership"] is False
     # Agenda principal et fuseau imposés par le serveur, jamais choisis par le modèle.
     creer = OUTILS_TRIX["GOOGLECALENDAR_CREATE_EVENT"]
     assert creer.fixes["calendar_id"] == "primary"

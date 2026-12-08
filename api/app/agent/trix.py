@@ -146,6 +146,321 @@ def _objet(proprietes: dict[str, Any], requis: list[str]) -> dict[str, Any]:
     }
 
 
+_ID_GMAIL = {"type": "string", "pattern": r"^[0-9a-fA-F]{6,40}$"}
+_TEXTE = {"type": "string", "minLength": 1, "maxLength": 200}
+_CELLULES = {
+    "type": "array",
+    "maxItems": 200,
+    "items": {"type": "array", "maxItems": 26, "items": {"type": "string", "maxLength": 500}},
+}
+_PLAGE = {"type": "string", "pattern": r"^[^\n]{1,100}$"}
+
+# Toutes les actions utiles de Gmail, Agenda, Drive, Docs et Sheets. Chaque action garde le
+# niveau fixé par le serveur (outils.py) : lire et ranger → automatique ; écrire à
+# l'extérieur, partager, réécrire ou écraser → approbation ; supprimer définitivement → jamais
+# proposé. Les champs sensibles (cc, cci, propriétaire…) ne sont jamais offerts au modèle.
+OUTILS_GOOGLE_COMPLETS: tuple[OutilTrix, ...] = (
+    # --- Gmail
+    OutilTrix(
+        "GMAIL_LIST_LABELS",
+        "Liste les libellés (dossiers) de la boîte Gmail, avec leurs identifiants.",
+        _objet({"resume": _RESUME}, ["resume"]),
+        "action",
+    ),
+    OutilTrix(
+        "GMAIL_ADD_LABEL_TO_EMAIL",
+        "Classe un mail : ajoute ou retire des libellés (identifiants). Ex. marquer comme lu "
+        "= retirer UNREAD ; archiver = retirer INBOX ; important = ajouter IMPORTANT ou STARRED.",
+        _objet(
+            {
+                "message_id": _ID_GMAIL,
+                "add_label_ids": {"type": "array", "maxItems": 5, "items": _TEXTE},
+                "remove_label_ids": {"type": "array", "maxItems": 5, "items": _TEXTE},
+                "resume": _RESUME,
+            },
+            ["message_id", "resume"],
+        ),
+        "action",
+    ),
+    OutilTrix(
+        "GMAIL_MOVE_TO_TRASH",
+        "Met un mail à la corbeille de Gmail (récupérable 30 jours ; jamais de suppression "
+        "définitive).",
+        _objet({"message_id": _ID_GMAIL, "resume": _RESUME}, ["message_id", "resume"]),
+        "action",
+    ),
+    OutilTrix(
+        "GMAIL_FORWARD_MESSAGE",
+        "Demande le transfert d'un mail à une ou plusieurs adresses (toujours soumis à "
+        "approbation).",
+        _objet(
+            {
+                "message_id": _ID_GMAIL,
+                "recipients": {"type": "array", "minItems": 1, "maxItems": 5, "items": _EMAIL},
+                "additional_text": {"type": "string", "maxLength": 3000},
+                "resume": _RESUME,
+            },
+            ["message_id", "recipients", "resume"],
+        ),
+        "action",
+    ),
+    # --- Agenda
+    OutilTrix(
+        "GOOGLECALENDAR_FIND_EVENT",
+        "Cherche des événements de l'agenda par mots (titre, lieu, participants), "
+        "éventuellement sur une période. Donne leur identifiant.",
+        _objet(
+            {
+                "query": {"type": "string", "maxLength": 100},
+                "time_min": _DATE_HEURE,
+                "time_max": _DATE_HEURE,
+                "max_results": {"type": "integer", "minimum": 1, "maximum": 20},
+                "resume": _RESUME,
+            },
+            ["resume"],
+        ),
+        "action",
+        externe=True,
+        fixes={"calendar_id": "primary", "single_events": True, "order_by": "startTime"},
+    ),
+    OutilTrix(
+        "GOOGLECALENDAR_PATCH_EVENT",
+        "Modifie un événement existant (titre, horaires, lieu, description, invités). "
+        "Toujours soumis à approbation (les invités peuvent être prévenus).",
+        _objet(
+            {
+                "event_id": {"type": "string", "pattern": r"^[A-Za-z0-9_]{5,200}$"},
+                "summary": {"type": "string", "maxLength": 200},
+                "start_time": _DATE_HEURE,
+                "end_time": _DATE_HEURE,
+                "location": {"type": "string", "maxLength": 300},
+                "description": {"type": "string", "maxLength": 2000},
+                "attendees": {"type": "array", "maxItems": 10, "items": _EMAIL},
+                "resume": _RESUME,
+            },
+            ["event_id", "resume"],
+        ),
+        "action",
+        fixes={"calendar_id": "primary", "timezone": FUSEAU},
+    ),
+    # --- Drive
+    OutilTrix(
+        "GOOGLEDRIVE_LIST_FILES",
+        "Liste les fichiers du Drive, d'un dossier (folderId) ou selon une recherche Drive "
+        "(q, ex. « name contains 'facture' »).",
+        _objet(
+            {
+                "q": {"type": "string", "maxLength": 200},
+                "folderId": _ID_GOOGLE,
+                "pageSize": {"type": "integer", "minimum": 1, "maximum": 30},
+                "resume": _RESUME,
+            },
+            ["resume"],
+        ),
+        "action",
+        externe=True,
+        fixes={"orderBy": "modifiedTime desc"},
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_FIND_FOLDER",
+        "Cherche un dossier du Drive par son nom.",
+        _objet(
+            {
+                "name_contains": {"type": "string", "minLength": 1, "maxLength": 100},
+                "page_size": {"type": "integer", "minimum": 1, "maximum": 20},
+                "resume": _RESUME,
+            },
+            ["name_contains", "resume"],
+        ),
+        "action",
+        externe=True,
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_CREATE_FOLDER",
+        "Crée un dossier dans le Drive (éventuellement dans un dossier parent existant).",
+        _objet({"name": _TEXTE, "parent_id": _ID_GOOGLE, "resume": _RESUME}, ["name", "resume"]),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",
+        "Crée un fichier texte dans le Drive à partir d'un contenu.",
+        _objet(
+            {
+                "file_name": _TEXTE,
+                "text_content": {"type": "string", "minLength": 1, "maxLength": 20000},
+                "parent_id": _ID_GOOGLE,
+                "resume": _RESUME,
+            },
+            ["file_name", "text_content", "resume"],
+        ),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_COPY_FILE",
+        "Copie un fichier du Drive (ex. partir d'un modèle).",
+        _objet(
+            {"file_id": _ID_GOOGLE, "new_title": _TEXTE, "resume": _RESUME},
+            ["file_id", "resume"],
+        ),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_MOVE_FILE",
+        "Range un fichier du Drive dans un autre dossier.",
+        _objet(
+            {
+                "file_id": _ID_GOOGLE,
+                "add_parents": _ID_GOOGLE,
+                "remove_parents": _ID_GOOGLE,
+                "resume": _RESUME,
+            },
+            ["file_id", "add_parents", "resume"],
+        ),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_TRASH_FILE",
+        "Met un fichier du Drive à la corbeille (récupérable ; jamais de suppression définitive).",
+        _objet({"file_id": _ID_GOOGLE, "resume": _RESUME}, ["file_id", "resume"]),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLEDRIVE_CREATE_PERMISSION",
+        "Partage un fichier du Drive avec une personne (lecture, commentaire ou modification). "
+        "Toujours soumis à approbation.",
+        _objet(
+            {
+                "file_id": _ID_GOOGLE,
+                "email_address": _EMAIL,
+                "role": {"type": "string", "enum": ["reader", "commenter", "writer"]},
+                "resume": _RESUME,
+            },
+            ["file_id", "email_address", "role", "resume"],
+        ),
+        "action",
+        fixes={"type": "user", "transfer_ownership": False, "send_notification_email": True},
+    ),
+    # --- Docs
+    OutilTrix(
+        "GOOGLEDOCS_SEARCH_DOCUMENTS",
+        "Cherche des documents Google Docs par nom ou contenu.",
+        _objet(
+            {
+                "query": {"type": "string", "minLength": 1, "maxLength": 100},
+                "max_results": {"type": "integer", "minimum": 1, "maximum": 20},
+                "resume": _RESUME,
+            },
+            ["query", "resume"],
+        ),
+        "action",
+        externe=True,
+        fixes={"order_by": "modifiedTime desc"},
+    ),
+    OutilTrix(
+        "GOOGLEDOCS_INSERT_TEXT_ACTION",
+        "Ajoute du texte à la fin d'un document Google Docs (rien n'est effacé).",
+        _objet(
+            {
+                "document_id": _ID_GOOGLE,
+                "text_to_insert": {"type": "string", "minLength": 1, "maxLength": 20000},
+                "resume": _RESUME,
+            },
+            ["document_id", "text_to_insert", "resume"],
+        ),
+        "action",
+        fixes={"append_to_end": True},
+    ),
+    OutilTrix(
+        "GOOGLEDOCS_REPLACE_ALL_TEXT",
+        "Remplace un texte par un autre dans tout un document Google Docs (soumis à approbation).",
+        _objet(
+            {
+                "document_id": _ID_GOOGLE,
+                "find_text": {"type": "string", "minLength": 1, "maxLength": 500},
+                "replace_text": {"type": "string", "maxLength": 2000},
+                "resume": _RESUME,
+            },
+            ["document_id", "find_text", "replace_text", "resume"],
+        ),
+        "action",
+    ),
+    # --- Sheets
+    OutilTrix(
+        "GOOGLESHEETS_SEARCH_SPREADSHEETS",
+        "Cherche des tableurs Google Sheets par nom.",
+        _objet(
+            {
+                "query": {"type": "string", "minLength": 1, "maxLength": 100},
+                "max_results": {"type": "integer", "minimum": 1, "maximum": 20},
+                "resume": _RESUME,
+            },
+            ["query", "resume"],
+        ),
+        "action",
+        externe=True,
+    ),
+    OutilTrix(
+        "GOOGLESHEETS_GET_SHEET_NAMES",
+        "Donne les noms des onglets d'un tableur.",
+        _objet({"spreadsheet_id": _ID_GOOGLE, "resume": _RESUME}, ["spreadsheet_id", "resume"]),
+        "action",
+        externe=True,
+    ),
+    OutilTrix(
+        "GOOGLESHEETS_LOOKUP_SPREADSHEET_ROW",
+        "Trouve la ligne d'un tableur dont une cellule vaut exactement un texte.",
+        _objet(
+            {
+                "spreadsheet_id": _ID_GOOGLE,
+                "query": {"type": "string", "minLength": 1, "maxLength": 200},
+                "range": _PLAGE,
+                "resume": _RESUME,
+            },
+            ["spreadsheet_id", "query", "resume"],
+        ),
+        "action",
+        externe=True,
+    ),
+    OutilTrix(
+        "GOOGLESHEETS_CREATE_GOOGLE_SHEET1",
+        "Crée un nouveau tableur Google Sheets.",
+        _objet({"title": _TEXTE, "resume": _RESUME}, ["title", "resume"]),
+        "action",
+    ),
+    OutilTrix(
+        "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND",
+        "Ajoute des lignes à la suite d'un tableau (rien n'est écrasé). values = liste de "
+        "lignes, chaque ligne = liste de cellules (texte).",
+        _objet(
+            {
+                "spreadsheetId": _ID_GOOGLE,
+                "range": _PLAGE,
+                "values": _CELLULES,
+                "resume": _RESUME,
+            },
+            ["spreadsheetId", "range", "values", "resume"],
+        ),
+        "action",
+        fixes={"valueInputOption": "USER_ENTERED", "majorDimension": "ROWS"},
+    ),
+    OutilTrix(
+        "GOOGLESHEETS_VALUES_UPDATE",
+        "Écrit des valeurs à un endroit précis d'un tableur, en remplaçant l'existant "
+        "(soumis à approbation).",
+        _objet(
+            {
+                "spreadsheet_id": _ID_GOOGLE,
+                "range": _PLAGE,
+                "values": _CELLULES,
+                "resume": _RESUME,
+            },
+            ["spreadsheet_id", "range", "values", "resume"],
+        ),
+        "action",
+        fixes={"value_input_option": "USER_ENTERED", "major_dimension": "ROWS"},
+    ),
+)
+
 OUTILS_TRIX: dict[str, OutilTrix] = {
     o.nom: o
     for o in (
@@ -448,6 +763,7 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
             "action",
             externe=True,
         ),
+        *OUTILS_GOOGLE_COMPLETS,
     )
 }
 
@@ -485,14 +801,18 @@ def _valider_valeur(nom: str, regle: dict[str, Any], valeur: Any) -> None:
             raise ArgumentsInvalides(f"{nom} : longueur non autorisée")
         if "pattern" in regle and not re.fullmatch(regle["pattern"], valeur):
             raise ArgumentsInvalides(f"{nom} : format invalide")
+        if "enum" in regle and valeur not in regle["enum"]:
+            raise ArgumentsInvalides(f"{nom} : valeur non autorisée")
     elif regle["type"] == "integer":
         if isinstance(valeur, bool) or not isinstance(valeur, int):
             raise ArgumentsInvalides(f"{nom} doit être un nombre entier")
         if not regle.get("minimum", valeur) <= valeur <= regle.get("maximum", valeur):
             raise ArgumentsInvalides(f"{nom} : valeur hors limites")
     elif regle["type"] == "array":
-        if not isinstance(valeur, list) or len(valeur) > regle.get("maxItems", 20):
-            raise ArgumentsInvalides(f"{nom} : liste invalide ou trop longue")
+        if not isinstance(valeur, list) or not (
+            regle.get("minItems", 0) <= len(valeur) <= regle.get("maxItems", 20)
+        ):
+            raise ArgumentsInvalides(f"{nom} : liste invalide, vide ou trop longue")
         for element in valeur:
             _valider_valeur(nom, regle["items"], element)
     else:  # type non prévu dans nos schémas : refus
@@ -909,7 +1229,34 @@ def _contexte(sb: Supabase, membre: MembreConnecte, space_id: str) -> tuple[str,
     return espace, texte, actifs
 
 
-def _disponible(outil: OutilTrix, actifs: set[str]) -> bool:
+# Les actions avancées d'un outil ne sont proposées que lorsque la conversation en parle :
+# l'offre gratuite du modèle limite les jetons, et moins d'outils = choix plus sûrs.
+_MOTS_OUTILS = {
+    "gmail": r"mail|courriel|bo[iî]te|message|libell|dossier|transf[eé]r|corbeille|lu\b|non lu",
+    "googlecalendar": (
+        r"agenda|calendrier|rendez|rdv|r[eé]union|[eé]v[eé]nement|cr[eé]neau|d[eé]plac"
+    ),
+    "googledrive": r"drive|fichier|dossier|partag|corbeille|copi|ranger|range",
+    "googledocs": r"\bdocs?\b|document|compte.rendu|texte|r[eé]dig",
+    "googlesheets": r"sheets?|tableur|tableau|feuille|ligne|cellule|excel|colonne",
+}
+_AVANCES = {o.nom for o in OUTILS_GOOGLE_COMPLETS}
+
+
+def boites_evoquees(textes: list[str]) -> set[str]:
+    contenu = " ".join(textes).lower()
+    return {boite for boite, motif in _MOTS_OUTILS.items() if re.search(motif, contenu)}
+
+
+def _disponible(outil: OutilTrix, actifs: set[str], evoquees: set[str] | None = None) -> bool:
+    if outil.nom in _AVANCES and evoquees is not None:
+        boite = OUTILS[outil.nom].toolkit
+        if boite not in evoquees:
+            return False
+    return _connexion_active(outil, actifs)
+
+
+def _connexion_active(outil: OutilTrix, actifs: set[str]) -> bool:
     """Un outil Google n'est proposé que si sa connexion d'entreprise est active."""
     if outil.genre == "modele":
         return "gmail" in actifs
@@ -1116,8 +1463,18 @@ def discuter(
     }
     # Seuls les outils dont la connexion est active sont proposés au modèle (pas de boucle sur
     # un outil qui ne peut pas répondre).
-    schemas = [o.schema() for o in OUTILS_TRIX.values() if _disponible(o, actifs)]
     messages = _historique(sb, conversation_id)
+    # Seuls les propos du membre et de TRIX comptent : un contenu externe ne choisit pas les outils.
+    recents = [texte] + [
+        str(m.get("content") or "") for m in messages[-8:] if m["role"] in ("user", "assistant")
+    ]
+    evoquees = boites_evoquees(recents)
+    for m in messages:
+        for appel in m.get("tool_calls") or []:
+            nom = (appel.get("function") or {}).get("name", "")
+            if nom in OUTILS and OUTILS[nom].toolkit:
+                evoquees.add(OUTILS[nom].toolkit)
+    schemas = [o.schema() for o in OUTILS_TRIX.values() if _disponible(o, actifs, evoquees)]
     deja_faits: dict[str, str] = {}
 
     for _ in range(MAX_TOURS):
