@@ -16,7 +16,8 @@ export async function api<T>(chemin: string, options: RequestInit = {}): Promise
   const reponse = await fetch(`${import.meta.env.VITE_API_URL}${chemin}`, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // Un envoi de fichier (FormData) fixe lui-même son en-tête.
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
       ...options.headers,
     },

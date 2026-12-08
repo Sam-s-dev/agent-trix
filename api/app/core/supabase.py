@@ -90,6 +90,33 @@ class Supabase:
     def as_user(self, jeton: str) -> "RestClient":
         return RestClient(self, {"apikey": self._publishable, "Authorization": f"Bearer {jeton}"})
 
+    # Stockage de fichiers, toujours avec le jeton du membre : la RLS du stockage décide.
+    def stockage_deposer(
+        self, jeton: str, seau: str, chemin: str, contenu: bytes, type_mime: str
+    ) -> None:
+        self._requete(
+            "POST",
+            f"/storage/v1/object/{seau}/{chemin}",
+            {
+                "apikey": self._publishable,
+                "Authorization": f"Bearer {jeton}",
+                "Content-Type": type_mime,
+                # Jamais d'écrasement : une nouvelle version = un nouveau fichier.
+                "x-upsert": "false",
+            },
+            content=contenu,
+        )
+
+    def stockage_lien(self, jeton: str, seau: str, chemin: str, secondes: int) -> str:
+        """Lien de téléchargement signé et éphémère (la RLS vérifie le droit de lecture)."""
+        reponse = self._requete(
+            "POST",
+            f"/storage/v1/object/sign/{seau}/{chemin}",
+            {"apikey": self._publishable, "Authorization": f"Bearer {jeton}"},
+            json={"expiresIn": secondes},
+        )
+        return f"{self.url}/storage/v1{reponse.json()['signedURL']}"
+
     @property
     def anonyme(self) -> "RestClient":
         """Sans connexion (rôle « anon ») : uniquement ce que la RLS ouvre au public."""

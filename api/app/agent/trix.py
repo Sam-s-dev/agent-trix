@@ -27,6 +27,7 @@ from app.core.auth import MembreConnecte
 from app.core.config import get_settings
 from app.core.supabase import ErreurBase, RestClient, Supabase
 from app.ia.modele import ModeleIA
+from app.routes.archives import motif_recherche
 
 log = logging.getLogger("trix.conversation")
 
@@ -165,6 +166,35 @@ OUTILS_TRIX: dict[str, OutilTrix] = {
             "mise en place, fonctions à venir). Seule source autorisée pour un prix ou un "
             "argument.",
             _objet({"produit": {"type": "string", "minLength": 2, "maxLength": 60}}, []),
+            "crm",
+        ),
+        OutilTrix(
+            "archives_chercher",
+            "Cherche dans l'archive numérique (factures, proformas, devis, contrats, comptes "
+            "rendus, rapports, documents clients) par mots, référence ou nom de client. Ne "
+            "renvoie que ce que le membre a le droit de voir.",
+            _objet(
+                {
+                    "recherche": {"type": "string", "minLength": 2, "maxLength": 100},
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "facture",
+                            "proforma",
+                            "avoir",
+                            "recu",
+                            "devis",
+                            "proposition",
+                            "contrat",
+                            "compte_rendu",
+                            "rapport",
+                            "document_client",
+                            "autre",
+                        ],
+                    },
+                },
+                ["recherche"],
+            ),
             "crm",
         ),
         OutilTrix(
@@ -712,6 +742,21 @@ def _executer_crm(
         )
     if nom == "crm_analyses":
         return db.rpc("analyses_ventes", {})
+    if nom == "archives_chercher":
+        mots = motif_recherche(args["recherche"])
+        if not mots:
+            return []
+        params = {
+            "select": "id,type,titre,reference,date_document,montant_gnf,space_id,companies(name)",
+            "supprime_le": "is.null",
+            "or": f'(recherche.wfts(french)."{mots}",titre.ilike."*{mots}*",'
+            f'reference.ilike."*{mots}*")',
+            "order": "date_document.desc",
+            "limit": "15",
+        }
+        if args.get("type"):
+            params["type"] = f"eq.{args['type']}"
+        return db.select("documents", params)
     if nom == "crm_catalogue":
         if args.get("produit"):
             return _fiche_produit(db, args["produit"])

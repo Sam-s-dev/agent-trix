@@ -15,6 +15,7 @@ from app.ia.modele import ModeleIndisponible
 from app.integrations.composio_client import ErreurOutil
 from app.routes import (
     admin,
+    archives,
     conversations,
     crm,
     health,
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(conversations.router)
     app.include_router(modeles.router)
     app.include_router(skills.router)
+    app.include_router(archives.router)
     app.include_router(integrations.router)
     return app
 

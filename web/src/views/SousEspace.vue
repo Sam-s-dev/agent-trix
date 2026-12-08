@@ -19,6 +19,8 @@ const Contacts = charge(() => import("./espaces/Contacts.vue"));
 const Approbations = charge(() => import("./espaces/Approbations.vue"));
 const ActiviteTrix = charge(() => import("./espaces/ActiviteTrix.vue"));
 
+const Archives = charge(() => import("./espaces/Archives.vue"));
+
 // Identifiant du sous-espace → écran et ses paramètres.
 const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown> }> = {
   pro_prospects: { ecran: Contacts, props: { cycle: "prospect" } },
@@ -41,6 +43,13 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   adm_connexions: { ecran: charge(() => import("./espaces/Connexions.vue")) },
   adm_reglages_trix: { ecran: charge(() => import("./espaces/ReglagesTrix.vue")) },
   adm_skills_trix: { ecran: charge(() => import("./espaces/SkillsTrix.vue")) },
+  // Archives : un seul moteur, une archive par espace qui en a besoin.
+  tdb_archives: { ecran: Archives, props: { espace: "tableau_de_bord", types: ["rapport", "autre"] } },
+  crm_archives: { ecran: Archives, props: { espace: "ventes_crm", types: ["devis", "proforma", "proposition", "contrat", "autre"] } },
+  cli_archives: { ecran: Archives, props: { espace: "clients_support", types: ["document_client", "contrat", "compte_rendu", "autre"] } },
+  reu_archives: { ecran: Archives, props: { espace: "reunions_agenda", types: ["compte_rendu", "rapport", "autre"] } },
+  fac_archives: { ecran: Archives, props: { espace: "facturation", types: ["facture", "proforma", "avoir", "recu", "autre"] } },
+  doc_archives: { ecran: Archives, props: { espace: "documents" } },
 };
 
 const ecran = computed(() => (sous.value ? ECRANS[sous.value.id] : undefined));
