@@ -505,10 +505,43 @@ def encadrer(source: str, contenu: str) -> str:
     return f'<donnee source="{source}">\n{propre}\n</donnee>'
 
 
+_URL = re.compile(r"https?://\S+")
+_ESPACES = re.compile(r"\s+")
+
+
+def reduire_mails(resultat: Any) -> Any:
+    """Gmail renvoie chaque mail en entier (HTML, en-têtes, pièces : des centaines de Ko). Le
+    modèle ne reçoit que l'utile : expéditeur, destinataire, objet, date et un aperçu propre,
+    plus long quand il y a peu de mails (lecture d'un fil). Jamais de pièce jointe."""
+    if not isinstance(resultat, dict) or not isinstance(resultat.get("messages"), list):
+        return resultat
+    messages = [m for m in resultat["messages"] if isinstance(m, dict)]
+    longueur = max(400, 4500 // max(len(messages), 1))
+    reduits = []
+    for m in messages:
+        apercu = m.get("messageText") or (m.get("preview") or {}).get("body") or ""
+        apercu = _ESPACES.sub(" ", _URL.sub("[lien]", str(apercu))).strip()
+        reduits.append(
+            {
+                "messageId": m.get("messageId"),
+                "threadId": m.get("threadId"),
+                "expediteur": m.get("sender"),
+                "destinataire": m.get("to"),
+                "objet": m.get("subject"),
+                "date": m.get("messageTimestamp"),
+                "non_lu": "UNREAD" in (m.get("labelIds") or []),
+                "pieces_jointes": len(m.get("attachmentList") or []),
+                "apercu": apercu[:longueur] + ("…" if len(apercu) > longueur else ""),
+            }
+        )
+    return {"messages": reduits}
+
+
 def filtrer_externe(modele: ModeleIA, resultat: Any) -> tuple[str, bool]:
     """Passe un contenu externe au détecteur de manipulation. Une liste de mails est analysée
     mail par mail : seul un mail piégé est retiré, les autres restent lisibles.
     Renvoie (texte pour le modèle, au moins un contenu retiré)."""
+    resultat = reduire_mails(resultat)
     seuil = get_settings().seuil_manipulation
     elements = resultat.get("messages") if isinstance(resultat, dict) else None
     morceaux = elements if isinstance(elements, list) and elements else [resultat]

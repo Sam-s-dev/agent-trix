@@ -161,6 +161,30 @@ def test_lot_de_mails_seul_le_mail_piege_est_retire():
     assert not suspect and "normal" in texte
 
 
+def test_mails_reduits_a_l_utile():
+    """5 mails Gmail pèsent des centaines de Ko : le modèle ne reçoit que l'utile, pour tous."""
+    from app.agent.trix import MAX_DONNEE_MODELE, filtrer_externe
+    from tests.faux_modele import FauxModele
+
+    mail = {
+        "messageId": "m",
+        "threadId": "t",
+        "sender": "Awa <awa@client.gn>",
+        "to": "trillionnx@gmail.com",
+        "subject": "Demande de devis",
+        "messageTimestamp": "2026-12-08T10:00:00Z",
+        "labelIds": ["UNREAD", "INBOX"],
+        "messageText": "Bonjour   https://piste.example/x " + "texte " * 20000,
+        "payload": {"parts": ["x" * 90000]},
+        "attachmentList": [{"filename": "a.pdf"}],
+    }
+    texte, _ = filtrer_externe(
+        FauxModele([]), {"messages": [{**mail, "messageId": str(i)} for i in range(5)]}
+    )
+    assert len(texte) <= MAX_DONNEE_MODELE and texte.count("Demande de devis") == 5
+    assert "payload" not in texte and "piste.example" not in texte and '"non_lu": true' in texte
+
+
 def test_groq_patiente_une_fois_si_on_lui_demande(monkeypatch):
     import app.ia.modele as m
 
