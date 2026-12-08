@@ -40,6 +40,7 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   adm_membres: { ecran: charge(() => import("./espaces/Membres.vue")) },
   adm_connexions: { ecran: charge(() => import("./espaces/Connexions.vue")) },
   adm_reglages_trix: { ecran: charge(() => import("./espaces/ReglagesTrix.vue")) },
+  adm_skills_trix: { ecran: charge(() => import("./espaces/SkillsTrix.vue")) },
 };
 
 const ecran = computed(() => (sous.value ? ECRANS[sous.value.id] : undefined));

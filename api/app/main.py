@@ -24,6 +24,7 @@ from app.routes import (
     modeles,
     moi,
     public,
+    skills,
     trix,
 )
 
@@ -86,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(trix.router)
     app.include_router(conversations.router)
     app.include_router(modeles.router)
+    app.include_router(skills.router)
     app.include_router(integrations.router)
     return app
 
