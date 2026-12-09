@@ -569,6 +569,7 @@ async function annulerPaiement(p: PaiementFacture) {
 }
 .liste {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* la colonne ne dépasse jamais l'écran */
   gap: 10px;
 }
 .ligne {

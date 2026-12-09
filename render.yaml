@@ -40,8 +40,9 @@ services:
         sync: false
       - key: SMTP_HOST
         sync: false
+      # L'offre gratuite de Render bloque les ports e-mail 25, 465 et 587 : Brevo accepte 2525.
       - key: SMTP_PORT
-        sync: false
+        value: "2525"
       - key: SMTP_SECURITY
         value: starttls
       - key: SMTP_USERNAME

@@ -41,6 +41,51 @@ def test_version_non_figee_refusee():
         client._version("OUTIL_INCONNU")
 
 
+class _FauxComptes:
+    def __init__(self, erreur: Exception | None = None) -> None:
+        self.erreur = erreur
+        self.options: dict = {}
+
+    def link(self, utilisateur, auth_config, **options):
+        self.options = options
+        if self.erreur:
+            raise self.erreur
+
+        class Demande:
+            id = "cr_1"
+            redirect_url = "https://accounts.google.com/o/oauth2/v2/auth?x=1"
+
+        return Demande()
+
+
+def _client_lien(comptes: _FauxComptes):
+    from types import SimpleNamespace
+
+    from app.integrations.composio_client import ComposioClient
+
+    client = ComposioClient.__new__(ComposioClient)
+    client._c = SimpleNamespace(connected_accounts=comptes)
+    client._transitoires = (TimeoutError,)
+    return client
+
+
+def test_reconnexion_possible_quand_un_compte_existe_deja():
+    # Bug en ligne : un compte Google déjà relié (version locale) bloquait toute connexion.
+    comptes = _FauxComptes()
+    _, lien = _client_lien(comptes).lien_connexion("trillionx-entreprise", "ac_1", "https://x")
+    assert lien.startswith("https://accounts.google.com/")
+    assert comptes.options["allow_multiple"] is True
+
+
+def test_refus_composio_devient_un_message_lisible():
+    from app.integrations.composio_client import ErreurOutil
+
+    for erreur in (RuntimeError("détail interne"), TimeoutError()):
+        with pytest.raises(ErreurOutil) as exc:
+            _client_lien(_FauxComptes(erreur)).lien_connexion("u", "ac_1", "https://x")
+        assert "détail interne" not in str(exc.value)
+
+
 def test_evenement_sans_invite_reste_interne():
     assert classer("GOOGLECALENDAR_CREATE_EVENT", Contexte()).niveau == "petit"
     # Avec un invité, Google lui écrit : approbation, même s'il est connu et consentant.

@@ -193,6 +193,48 @@ textarea.entree {
   color: var(--texte-discret);
   font-size: 13px;
 }
+.cellule-principale,
+.cellule-secondaire {
+  overflow-wrap: anywhere;
+}
+
+/* Téléphone : chaque ligne d'un tableau devient une fiche empilée, lisible sans glisser. */
+@media (max-width: 760px) {
+  .tableau-donnees,
+  .tableau-donnees tbody,
+  .tableau-donnees tr,
+  .tableau-donnees td {
+    display: block;
+    width: 100%;
+  }
+  .tableau-donnees thead {
+    display: none;
+  }
+  .tableau-donnees tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--bordure);
+  }
+  .tableau-donnees tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tableau-donnees td {
+    width: auto;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    text-align: left !important;
+  }
+  .tableau-donnees td:first-child {
+    flex: 1 1 100%;
+  }
+  .tableau-donnees td:empty {
+    display: none;
+  }
+}
 
 /* --- Pastilles d'état */
 .pastille-etat {

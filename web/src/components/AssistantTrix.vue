@@ -195,6 +195,9 @@ function voirMemoire() {
         <button type="button" class="btn btn-fantome btn-icone" title="Nouvelle conversation" aria-label="Nouvelle conversation" @click="nouvelle">
           <HugeiconsIcon :icon="Add01Icon" :size="18" />
         </button>
+        <button type="button" class="btn btn-fantome btn-icone fermer-mobile" aria-label="Fermer TRIX" @click="ouvert = false">
+          <HugeiconsIcon :icon="Cancel01Icon" :size="20" />
+        </button>
       </header>
 
       <Transition name="fondu" mode="out-in">
@@ -329,7 +332,7 @@ function voirMemoire() {
   display: flex;
   flex-direction: column;
   width: min(420px, calc(100vw - 32px));
-  height: min(640px, calc(100vh - 128px));
+  height: min(640px, calc(100dvh - 128px));
   border-radius: 22px;
   background: var(--blanc);
   border: 1px solid var(--bordure-bleue);
@@ -375,7 +378,10 @@ header {
 .discussion,
 .historique {
   flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -443,7 +449,11 @@ header {
   border-radius: 16px;
   font-size: 14px;
   line-height: 1.5;
-  word-wrap: break-word;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bloc-trix > .bulle.trix {
+  max-width: 100%;
 }
 .bulle.moi {
   align-self: flex-end;
@@ -496,9 +506,21 @@ header {
   margin: 4px 0 6px;
   padding-left: 18px;
 }
+/* Un tableau large défile DANS sa bulle, jamais la page entière. */
+.md :deep(.tableau-md) {
+  max-width: 100%;
+  margin: 6px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.md :deep(td) {
+  min-width: 110px;
+  overflow-wrap: normal;
+  vertical-align: top;
+}
 .md :deep(table) {
   width: 100%;
-  margin: 6px 0;
   border-collapse: collapse;
   font-size: 12px;
 }
@@ -675,17 +697,46 @@ textarea:focus {
   cursor: not-allowed;
 }
 
+.fermer-mobile {
+  display: none;
+}
+
+/* Téléphone : plein écran, comme une application de discussion. La hauteur suit l'écran
+   visible (100dvh) : le champ reste au-dessus du clavier, rien ne bouge sur le côté. */
 @media (max-width: 600px) {
   .panneau-trix {
-    right: 8px;
-    left: 8px;
-    width: auto;
-    bottom: 88px;
-    height: calc(100vh - 110px);
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    z-index: 60;
+  }
+  header {
+    padding: calc(10px + env(safe-area-inset-top)) 8px 10px 12px;
+  }
+  .fermer-mobile {
+    display: grid;
+  }
+  .saisie {
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    background: var(--blanc);
+  }
+  .bulle {
+    max-width: 92%;
   }
   .orbe {
     right: 16px;
-    bottom: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .orbe.ouvert {
+    display: none;
+  }
+  .suggestion:hover,
+  .conv:hover,
+  .envoi:hover:not(:disabled) {
+    transform: none;
   }
 }
 </style>

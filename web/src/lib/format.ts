@@ -53,6 +53,9 @@ function echapper(t: string): string {
 
 function enLigne(t: string): string {
   return t
+    // Le modèle écrit parfois <br> dans un tableau : déjà échappé, on le remplace par un vrai
+    // saut de ligne produit par nous (aucune autre balise n'est jamais rétablie).
+    .replace(/&lt;br\s*\/?&gt;/gi, "<br>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*(?!\s)(.+?)\*/g, "$1<em>$2</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -89,9 +92,9 @@ export function rendreMarkdown(source: string): string {
       while (i < lignes.length && /^\s*\|.*\|\s*$/.test(lignes[i]!)) corps.push(cellules(lignes[i++]!));
       i -= 1;
       sortie.push(
-        `<table><thead><tr>${entete.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+        `<div class="tableau-md"><table><thead><tr>${entete.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
           corps.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("") +
-          "</tbody></table>",
+          "</tbody></table></div>",
       );
       continue;
     }

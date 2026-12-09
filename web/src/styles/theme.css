@@ -67,6 +67,30 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* Téléphone : la page ne glisse jamais de gauche à droite, le texte n'est pas regrossi. */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+/* Sur téléphone, un champ de moins de 16 px fait zoomer le navigateur (iPhone) : la page
+   part alors sur le côté. 16 px partout supprime ce zoom sans bloquer le zoom volontaire. */
+@media (max-width: 760px) {
+  input,
+  select,
+  textarea,
+  .entree {
+    font-size: 16px !important;
+  }
 }
 
 #app {

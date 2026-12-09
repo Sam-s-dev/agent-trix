@@ -110,14 +110,14 @@ const enPause = computed(() => session.tableau?.trix_en_pause ?? false);
 .espace-travail {
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--surface);
 }
 
 .cote {
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100dvh;
 }
 
 .voile-mobile {

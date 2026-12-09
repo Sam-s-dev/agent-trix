@@ -22,6 +22,29 @@ from tests.conftest import make_settings
 CHAMPS_DANGEREUX = {"attachment", "from_email", "user_id", "cc", "bcc", "extra_recipients"}
 
 
+def test_consignes_de_qualite_des_reponses():
+    # Réponse réelle reçue : chiffres inventés (« marges », « 10 % de remise »), noms techniques
+    # d'outils montrés au membre, tableau à 4 colonnes illisible sur téléphone, « <br> ».
+    from app.agent.trix import PROMPT_SYSTEME
+
+    texte = PROMPT_SYSTEME.format(
+        nom="Awa",
+        espace="Ventes",
+        date="9 décembre 2026",
+        fuseau="Africa/Conakry",
+        contexte="",
+        memoire="",
+    )
+    for consigne in (
+        "doit venir d'un outil consulté dans CETTE conversation",
+        "« déjà fait »",
+        "nom technique d'un outil",
+        "Pas de tableau de plus de 3 colonnes",
+        "<br>",
+    ):
+        assert consigne in texte, consigne
+
+
 def test_seuls_des_outils_autorises_sont_montres_au_modele():
     for nom, outil in OUTILS_TRIX.items():
         if outil.genre == "action":

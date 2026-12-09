@@ -119,7 +119,17 @@ class ComposioClient:
         return reponse.get("data") or {}
 
     def lien_connexion(self, utilisateur: str, auth_config_id: str, retour: str) -> tuple[str, str]:
-        demande = self._c.connected_accounts.link(utilisateur, auth_config_id, callback_url=retour)
+        # allow_multiple : reconnecter (compte expiré, autre version de TRIX) doit rester possible ;
+        # « actualiser » retient ensuite le compte actif le plus récent.
+        try:
+            demande = self._c.connected_accounts.link(
+                utilisateur, auth_config_id, callback_url=retour, allow_multiple=True
+            )
+        except self._transitoires as exc:
+            raise ErreurOutil("Composio ne répond pas, réessayez dans un instant.") from exc
+        except Exception as exc:  # noqa: BLE001 — jamais d'erreur 500 brute vers l'écran
+            log.warning("Lien de connexion refusé : %s", type(exc).__name__)
+            raise ErreurOutil(f"Composio a refusé la connexion ({type(exc).__name__}).") from exc
         if not demande.redirect_url:
             raise ErreurOutil("Composio n'a pas fourni de lien de connexion.")
         return demande.id, demande.redirect_url

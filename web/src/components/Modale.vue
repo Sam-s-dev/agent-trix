@@ -50,7 +50,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", clavier));
 }
 .modale {
   width: min(520px, 100%);
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   display: flex;
   flex-direction: column;
   border-radius: 20px;
@@ -77,10 +77,38 @@ h2 {
 }
 footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--bordure);
   background: var(--surface);
+}
+
+/* Téléphone : la fenêtre monte du bas, sur toute la largeur, comme une application. */
+@media (max-width: 640px) {
+  .voile {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .modale,
+  .modale.large {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+  }
+  header {
+    padding: 16px 16px 6px;
+  }
+  .corps {
+    padding: 8px 16px 16px;
+    overscroll-behavior: contain;
+  }
+  footer {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  footer :slotted(.btn) {
+    flex: 1 1 auto;
+  }
 }
 </style>
