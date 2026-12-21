@@ -37,6 +37,9 @@ const facteurId = ref("");
 const qrCode = ref("");
 const secret = ref("");
 const champCode = ref<HTMLInputElement | null>(null);
+// Un téléphone peut remplir e-mail et mot de passe enregistrés sans prévenir la page : on relit les champs.
+const champEmail = ref<HTMLInputElement | null>(null);
+const champMdp = ref<HTMLInputElement | null>(null);
 
 // Un seul message, quel que soit le problème : on ne révèle pas si une adresse existe.
 const IDENTIFIANTS_INCORRECTS = "Adresse e-mail ou mot de passe incorrect.";
@@ -64,6 +67,14 @@ async function terminer() {
 }
 
 async function seConnecter() {
+  if (enCours.value) return;
+  if (champEmail.value) email.value = champEmail.value.value;
+  if (champMdp.value) motDePasse.value = champMdp.value.value;
+  if (!email.value.trim() || !motDePasse.value) {
+    erreur.value = "Saisissez votre adresse e-mail et votre mot de passe.";
+    (email.value.trim() ? champMdp.value : champEmail.value)?.focus();
+    return;
+  }
   erreur.value = "";
   enCours.value = true;
   try {
@@ -126,6 +137,8 @@ async function preparerActivation() {
 }
 
 async function verifierCode() {
+  if (enCours.value) return;
+  if (champCode.value) code.value = champCode.value.value.replace(/\D/g, "").slice(0, 6);
   if (!/^\d{6}$/.test(code.value)) {
     erreur.value = "Le code contient 6 chiffres.";
     return;
@@ -188,6 +201,7 @@ function filtrerCode(e: Event) {
             <div class="saisie">
               <HugeiconsIcon :icon="Mail01Icon" :size="18" class="icone" aria-hidden="true" />
               <input
+                ref="champEmail"
                 v-model="email"
                 type="email"
                 autocomplete="username"
@@ -204,6 +218,7 @@ function filtrerCode(e: Event) {
             <div class="saisie">
               <HugeiconsIcon :icon="LockPasswordIcon" :size="18" class="icone" aria-hidden="true" />
               <input
+                ref="champMdp"
                 v-model="motDePasse"
                 :type="voirMotDePasse ? 'text' : 'password'"
                 autocomplete="current-password"
@@ -224,7 +239,7 @@ function filtrerCode(e: Event) {
             <HugeiconsIcon :icon="Alert02Icon" :size="18" aria-hidden="true" />{{ erreur }}
           </p>
 
-          <button class="principal" type="submit" :disabled="enCours || !email || !motDePasse">
+          <button class="principal" type="submit" :disabled="enCours">
             <HugeiconsIcon v-if="enCours" :icon="Loading03Icon" :size="18" class="tourne" />
             <template v-else>
               Se connecter <HugeiconsIcon :icon="ArrowRight01Icon" :size="18" />
@@ -257,7 +272,7 @@ function filtrerCode(e: Event) {
           <p v-if="erreur" class="erreur" role="alert">
             <HugeiconsIcon :icon="Alert02Icon" :size="18" aria-hidden="true" />{{ erreur }}
           </p>
-          <button class="principal" type="submit" :disabled="enCours || code.length !== 6">
+          <button class="principal" type="submit" :disabled="enCours">
             <HugeiconsIcon v-if="enCours" :icon="Loading03Icon" :size="18" class="tourne" />
             <template v-else>Vérifier</template>
           </button>
@@ -301,7 +316,7 @@ function filtrerCode(e: Event) {
           <p v-if="erreur" class="erreur" role="alert">
             <HugeiconsIcon :icon="Alert02Icon" :size="18" aria-hidden="true" />{{ erreur }}
           </p>
-          <button class="principal" type="submit" :disabled="enCours || code.length !== 6">
+          <button class="principal" type="submit" :disabled="enCours">
             <HugeiconsIcon v-if="enCours" :icon="Loading03Icon" :size="18" class="tourne" />
             <template v-else>Activer et continuer</template>
           </button>

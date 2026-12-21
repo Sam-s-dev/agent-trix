@@ -50,6 +50,33 @@ const reglesOk = computed(() => REGLES.every((r) => r.ok(motDePasse.value)));
 const identiques = computed(() => !!confirmation.value && confirmation.value === motDePasse.value);
 const pret = computed(() => !!nom.value.trim() && reglesOk.value && identiques.value);
 
+// Sur téléphone, le clavier (saisie prédictive) ne transmet le dernier mot qu'à la sortie du champ,
+// et un mot de passe proposé par le téléphone peut être rempli sans prévenir la page. On lit donc
+// la valeur à chaque frappe, et on relit les champs eux-mêmes au moment de valider.
+const champNom = ref<HTMLInputElement | null>(null);
+const champMdp = ref<HTMLInputElement | null>(null);
+const champConf = ref<HTMLInputElement | null>(null);
+const valeur = (e: Event) => (e.target as HTMLInputElement).value;
+
+function relireChamps() {
+  if (champNom.value) nom.value = champNom.value.value;
+  if (champMdp.value) motDePasse.value = champMdp.value.value;
+  if (champConf.value) confirmation.value = champConf.value.value;
+}
+
+/** Ce qui manque encore, dit simplement, avec le champ à reprendre. */
+function manque(): { texte: string; champ: HTMLInputElement | null } | null {
+  if (!nom.value.trim()) return { texte: "Indiquez votre nom complet.", champ: champNom.value };
+  const absentes = REGLES.filter((r) => !r.ok(motDePasse.value)).map((r) => r.libelle);
+  if (absentes.length) {
+    return { texte: `Le mot de passe doit contenir : ${absentes.join(", ")}.`, champ: champMdp.value };
+  }
+  if (!identiques.value) {
+    return { texte: "La confirmation ne correspond pas au mot de passe.", champ: champConf.value };
+  }
+  return null;
+}
+
 async function appeler<T>(chemin: string, corps: object): Promise<T> {
   const r = await fetch(`${import.meta.env.VITE_API_URL}${chemin}`, {
     method: "POST",
@@ -85,7 +112,14 @@ onMounted(async () => {
 });
 
 async function creer() {
-  if (!pret.value || !info.value) return;
+  if (enCours.value || !info.value) return;
+  relireChamps();
+  const probleme = manque();
+  if (probleme) {
+    erreur.value = probleme.texte;
+    probleme.champ?.focus();
+    return;
+  }
   erreur.value = "";
   enCours.value = true;
   try {
@@ -168,13 +202,29 @@ async function creer() {
           <input class="entree" type="email" :value="info?.email" disabled autocomplete="username" />
         </label>
         <label class="champ">Votre nom complet *
-          <input v-model="nom" class="entree" maxlength="200" autocomplete="name" required />
+          <input
+            ref="champNom"
+            :value="nom"
+            class="entree"
+            maxlength="200"
+            autocomplete="name"
+            autocapitalize="words"
+            required
+            @input="nom = valeur($event)"
+            @change="nom = valeur($event)"
+          />
         </label>
         <label class="champ">Mot de passe *
           <span class="avec-oeil">
             <input
-              v-model="motDePasse"
+              ref="champMdp"
+              :value="motDePasse"
               class="entree"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              @input="motDePasse = valeur($event)"
+              @change="motDePasse = valeur($event)"
               :type="voir ? 'text' : 'password'"
               maxlength="128"
               autocomplete="new-password"
@@ -190,8 +240,14 @@ async function creer() {
         </ul>
         <label class="champ">Confirmez le mot de passe *
           <input
-            v-model="confirmation"
+            ref="champConf"
+            :value="confirmation"
             class="entree"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            @input="confirmation = valeur($event)"
+            @change="confirmation = valeur($event)"
             :type="voir ? 'text' : 'password'"
             maxlength="128"
             autocomplete="new-password"
@@ -204,7 +260,7 @@ async function creer() {
           <HugeiconsIcon :icon="Alert02Icon" :size="18" />{{ erreur }}
         </p>
 
-        <button type="submit" class="btn btn-primaire large" :disabled="!pret || enCours">
+        <button type="submit" class="btn btn-primaire large" :class="{ incomplet: !pret }" :disabled="enCours">
           <HugeiconsIcon v-if="enCours" :icon="Loading03Icon" :size="18" class="tourne" />
           <template v-else>Créer mon compte</template>
         </button>
@@ -350,6 +406,10 @@ form {
   width: 100%;
   min-height: 46px;
   margin-top: 4px;
+}
+/* Formulaire pas encore complet : bouton plus pâle mais toujours cliquable (il dit ce qui manque). */
+.large.incomplet {
+  opacity: 0.75;
 }
 .expire {
   margin: 0;
