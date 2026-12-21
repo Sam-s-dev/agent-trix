@@ -24,6 +24,8 @@ const Factures = charge(() => import("./espaces/Factures.vue"));
 
 // Identifiant du sous-espace → écran et ses paramètres.
 const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown> }> = {
+  // Tableau de bord : la vue générale est l'écran d'accueil (même écran, mêmes droits).
+  tdb_vue_generale: { ecran: charge(() => import("./TableauDeBord.vue")) },
   pro_prospects: { ecran: Contacts, props: { cycle: "prospect" } },
   crm_tableau_de_bord: { ecran: charge(() => import("./espaces/TableauVentes.vue")) },
   crm_contacts: { ecran: Contacts },

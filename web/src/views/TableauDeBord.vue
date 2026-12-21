@@ -4,10 +4,14 @@
 import {
   Award01Icon,
   CheckmarkBadge01Icon,
+  HourglassIcon,
+  Invoice01Icon,
   Link01Icon,
+  MoneyReceive01Icon,
   Notification03Icon,
   PauseIcon,
   Target02Icon,
+  Wallet01Icon,
   WaterfallUp01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/vue";
@@ -30,17 +34,39 @@ const prenom = computed(() => session.profil?.full_name.split(" ")[0] || "");
 const aujourdHui = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 const accesVentes = computed(() => session.navigation.some((e) => e.id === "ventes_crm" && e.acces !== "aucun"));
 
+const accesFacturation = computed(() => session.navigation.some((e) => e.id === "facturation" && e.acces !== "aucun"));
+
+interface Tresorerie {
+  facture_mois: number;
+  facture_mois_precedent: number;
+  encaisse_mois: number;
+  encaisse_mois_precedent: number;
+  reste_a_encaisser: number;
+  nb_impayees: number;
+  en_retard_30j: number;
+  a_approuver: number;
+  encaisse_par_mois: { mois: string; montant: number }[];
+}
+
 const analyses = ref<Analyses | null>(null);
+const tresorerie = ref<Tresorerie | null>(null);
 const activite = ref<{ jour: string; executees: number; en_attente: number; refusees: number }[]>([]);
 
 onMounted(async () => {
-  const [a, act] = await Promise.all([
+  const [a, tr, act] = await Promise.all([
     accesVentes.value ? api<Analyses>("/moi/analyses-ventes").catch(() => null) : Promise.resolve(null),
+    accesFacturation.value ? api<Tresorerie | null>("/moi/synthese-facturation").catch(() => null) : Promise.resolve(null),
     api<typeof activite.value>("/moi/activite-trix").catch(() => []),
   ]);
   analyses.value = a;
+  tresorerie.value = tr;
   activite.value = act;
 });
+
+const encaisseMois = computed(() =>
+  (tresorerie.value?.encaisse_par_mois ?? []).map((m) => ({ etiquette: libelleMois(m.mois), detail: libelleMois(m.mois, true), valeur: m.montant })),
+);
+const versFacturation = (sous: string) => ({ name: "sous-espace", params: { espace: "facturation", sous } });
 
 const tuiles = computed(() => [
   {
@@ -140,7 +166,62 @@ const DEMANDE = "Fais-moi le point de la journée : mes priorités, les décisio
       </div>
     </template>
 
-    <section class="carte bloc apparait" style="--i: 10">
+    <template v-if="tresorerie">
+      <section class="grille-kpi">
+        <TuileKpi
+          class="apparait"
+          style="--i: 10"
+          titre="Facturé ce mois"
+          :valeur="tresorerie.facture_mois"
+          :precedent="tresorerie.facture_mois_precedent"
+          :format="gnfCompact"
+          :icone="Invoice01Icon"
+          detail="factures définitives émises, vs mois dernier"
+        />
+        <TuileKpi
+          class="apparait"
+          style="--i: 11"
+          titre="Encaissé ce mois"
+          :valeur="tresorerie.encaisse_mois"
+          :precedent="tresorerie.encaisse_mois_precedent"
+          :format="gnfCompact"
+          :icone="MoneyReceive01Icon"
+          detail="paiements reçus, vs mois dernier"
+          :serie="tresorerie.encaisse_par_mois.map((m) => m.montant)"
+        />
+        <TuileKpi
+          class="apparait"
+          style="--i: 12"
+          titre="Reste à encaisser"
+          :valeur="tresorerie.reste_a_encaisser"
+          :format="gnfCompact"
+          :icone="Wallet01Icon"
+          :detail="`${tresorerie.nb_impayees} facture(s) non soldée(s)`"
+        />
+      </section>
+      <section class="carte bloc apparait" style="--i: 13">
+        <header>
+          <h3>Encaissements · 6 mois</h3>
+          <RouterLink :to="versFacturation('fac_paiements')" class="lien">Paiements reçus →</RouterLink>
+        </header>
+        <ul class="points-tresorerie">
+          <li v-if="tresorerie.en_retard_30j > 0" class="alerte">
+            <HugeiconsIcon :icon="HourglassIcon" :size="16" />
+            {{ gnfCompact(tresorerie.en_retard_30j) }} attendus depuis plus de 30 jours ·
+            <RouterLink :to="versFacturation('fac_impayes')">voir les impayés</RouterLink>
+          </li>
+          <li v-if="tresorerie.a_approuver > 0">
+            <HugeiconsIcon :icon="CheckmarkBadge01Icon" :size="16" />
+            {{ tresorerie.a_approuver }} facture(s) attendent une approbation ·
+            <RouterLink :to="versFacturation('fac_factures')">ouvrir</RouterLink>
+          </li>
+        </ul>
+        <p v-if="!encaisseMois.some((m) => m.valeur > 0)" class="vide">Aucun paiement enregistré sur les 6 derniers mois.</p>
+        <GraphiqueAire v-else :points="encaisseMois" :format="gnfCompact" :hauteur="200" libelle="Montant encaissé par mois" />
+      </section>
+    </template>
+
+    <section class="carte bloc apparait" style="--i: 14">
       <header>
         <h3>Activité de TRIX · 30 jours</h3>
         <p>{{ totalActivite }} action(s) visibles pour vous</p>
@@ -164,6 +245,32 @@ const DEMANDE = "Fais-moi le point de la journée : mes priorités, les décisio
 </template>
 
 <style scoped>
+.points-tresorerie {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.points-tresorerie:empty {
+  display: none;
+}
+.points-tresorerie li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bleu-50);
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+.points-tresorerie li.alerte {
+  background: #fff7ed;
+  color: #9a3412;
+}
 .tableau {
   display: flex;
   flex-direction: column;

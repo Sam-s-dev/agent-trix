@@ -128,6 +128,13 @@ def activite_trix(membre: Membre, sb: SB) -> list[dict[str, Any]]:
     return _rpc(sb, membre, "activite_trix_30j") or []
 
 
+@router.get("/synthese-facturation")
+def synthese_facturation(membre: Membre, sb: SB) -> dict[str, Any] | None:
+    """Trésorerie : facturé, encaissé, reste à encaisser (null si le rôle n'a pas accès à la
+    facturation). Calculée par la base avec les droits du membre."""
+    return _rpc(sb, membre, "synthese_facturation")
+
+
 @router.get("/tableau-de-bord")
 def tableau_de_bord(membre: Membre, sb: SB) -> TableauDeBord:
     return TableauDeBord(**_rpc(sb, membre, "mon_tableau_de_bord"))

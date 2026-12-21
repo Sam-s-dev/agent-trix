@@ -105,3 +105,17 @@ def test_analyses_ventes_et_activite(api, sb):  # noqa: F811
     assert len(analyses["gagne_par_mois"]) == 12 and analyses["equipe"] is None
     activite = api.get("/moi/activite-trix", headers=h(com["jeton"])).json()
     assert len(activite) == 30 and {"executees", "en_attente", "refusees"} <= set(activite[0])
+
+
+def test_synthese_facturation_selon_le_role(api, sb):  # noqa: F811
+    fin = membre(sb, "finance", double_verification=True)
+    com = membre(sb, "commercial")
+    r = api.get("/moi/synthese-facturation", headers=h(fin["jeton"]))
+    assert r.status_code == 200, r.text
+    s = r.json()
+    assert {"facture_mois", "encaisse_mois", "reste_a_encaisser", "a_approuver"} <= set(s)
+    assert len(s["encaisse_par_mois"]) == 6
+    # Sans accès à la facturation : rien (null), jamais d'erreur ni de chiffre.
+    r = api.get("/moi/synthese-facturation", headers=h(com["jeton"]))
+    assert r.status_code == 200 and r.json() is None
+    assert api.get("/moi/synthese-facturation").status_code == 401
