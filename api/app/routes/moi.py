@@ -173,6 +173,13 @@ def comparaison(
     )
 
 
+@router.get("/projection")
+def projection(membre: Membre, sb: SB) -> dict[str, Any]:
+    """Projection du mois, du trimestre et de l'année (réalisé, rythme, pipeline pondéré) et
+    références historiques pour les simulations, calculées par la base avec les droits du membre."""
+    return _rpc(sb, membre, "projection_ventes")
+
+
 @router.get("/tableau-de-bord")
 def tableau_de_bord(membre: Membre, sb: SB) -> TableauDeBord:
     return TableauDeBord(**_rpc(sb, membre, "mon_tableau_de_bord"))

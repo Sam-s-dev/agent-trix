@@ -143,3 +143,15 @@ def test_comparaison_de_periodes(api, sb):  # noqa: F811
     inverse = "a_debut=2026-03-31&a_fin=2026-03-01&b_debut=2026-02-01&b_fin=2026-02-28"
     assert api.get(f"/moi/comparaison?{inverse}", headers=h(com["jeton"])).status_code == 400
     assert api.get(f"/moi/comparaison?{periodes}").status_code == 401
+
+
+def test_projection(api, sb):  # noqa: F811
+    com = membre(sb, "commercial")
+    r = api.get("/moi/projection", headers=h(com["jeton"]))
+    assert r.status_code == 200, r.text
+    corps = r.json()
+    assert [x["id"] for x in corps["horizons"]] == ["mois", "trimestre", "annee"]
+    assert {"realise", "pipeline_pondere", "jours_restants"} <= set(corps["horizons"][0])
+    assert "nouvelles_par_mois" in corps["historique"]
+    assert corps["reste_a_encaisser"] is None  # un commercial n'a pas accès à la facturation
+    assert api.get("/moi/projection").status_code == 401
