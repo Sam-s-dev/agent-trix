@@ -122,14 +122,22 @@ def test_outils_avances_proposes_seulement_quand_on_en_parle():
         return {n for n, o in OUTILS_TRIX.items() if _disponible(o, actifs, evoquees)}
 
     simple = proposes("Bonjour TRIX")
-    assert not simple & {o.nom for o in OUTILS_GOOGLE_COMPLETS}
-    assert "GMAIL_FETCH_EMAILS" in simple  # la lecture de base reste toujours là
+    assert not any(n.startswith(("GMAIL", "GOOGLE")) for n in simple)
+    assert "envoyer_modele" not in simple
+    assert "GMAIL_FETCH_EMAILS" in proposes("Résume mes derniers mails")
+    assert "GMAIL_SEND_EMAIL" in proposes("relance Awa pour la démo")
+    assert "GOOGLECALENDAR_EVENTS_LIST" in proposes("qu'ai-je à l'agenda demain ?")
     assert "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND" in proposes("ajoute une ligne au tableur")
     assert "GOOGLEDRIVE_CREATE_FOLDER" in proposes("crée un dossier sur le drive")
     # Budget de jetons : même tout évoqué, les schémas restent raisonnables pour Groq.
     tout = proposes("mail agenda drive document tableur")
     taille = sum(len(json.dumps(OUTILS_TRIX[n].schema())) for n in tout)
     assert taille < 32_000
+    # Bug en ligne : une question de ventes envoyait aussi tous les outils Google (15 000
+    # caractères) ; avec deux appels par question, la limite de 8 000 jetons/minute sautait.
+    ventes = proposes("Comment atteindre 15 millions d'affaires d'ici la fin d'année ?")
+    assert {"crm_analyses", "crm_catalogue"} <= ventes
+    assert sum(len(json.dumps(OUTILS_TRIX[n].schema())) for n in ventes) < 8_000
 
 
 def test_nombres_et_bornes():

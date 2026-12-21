@@ -12,6 +12,7 @@ Deux usages :
 
 import json
 import logging
+import re
 import ssl
 import time
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ log = logging.getLogger("trix.ia")
 
 URL_GROQ = "https://api.groq.com/openai/v1/chat/completions"
 MAX_JETONS_REPONSE = 1024
+ATTENTE_MAX = 30  # secondes d'attente acceptées quand Groq demande de patienter (429)
 # Le détecteur lit au plus 512 jetons : le texte est découpé en morceaux.
 TAILLE_MORCEAU_GARDE = 1500
 MAX_MORCEAUX_GARDE = 8
@@ -63,7 +65,19 @@ def _attente(r: Any) -> float | None:
         secondes = float(r.headers.get("retry-after", ""))
     except ValueError:
         return None
-    return secondes if 0 < secondes <= 12 else None
+    # Limite par minute de l'offre gratuite : Groq indique souvent 10 à 30 s. Mieux vaut que
+    # le membre patiente un peu (« TRIX réfléchit… ») que de recevoir une erreur.
+    return secondes if 0 < secondes <= ATTENTE_MAX else None
+
+
+def _nature_erreur(r: Any) -> str:
+    """Type et code d'une erreur Groq (jamais le message), réduits à des caractères sûrs."""
+    try:
+        erreur = r.json().get("error") or {}
+    except ValueError:
+        return "inconnue"
+    brut = f"{erreur.get('type') or '?'}/{erreur.get('code') or '?'}"
+    return re.sub(r"[^a-z0-9_/?-]", "", brut.lower())[:80]
 
 
 def decouper(texte: str) -> list[str]:
@@ -102,8 +116,9 @@ class Groq:
         if r.status_code == 429 or r.status_code >= 500:
             raise ModeleIndisponible(f"HTTP {r.status_code}")
         if r.status_code >= 400:
-            # Message d'erreur du fournisseur : jamais renvoyé tel quel à l'utilisateur.
-            log.error("Groq a refusé la demande (%s)", r.status_code)
+            # Message d'erreur du fournisseur : jamais renvoyé ni journalisé (il peut citer le
+            # contenu). Seuls son type et son code, courts, vont au journal pour diagnostiquer.
+            log.error("Groq a refusé la demande (%s, %s)", r.status_code, _nature_erreur(r))
             raise ModeleIndisponible(f"HTTP {r.status_code}")
         return r.json()
 

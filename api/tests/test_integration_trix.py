@@ -356,6 +356,7 @@ def test_contexte_et_outils_disponibles(api, sb, faux):  # noqa: F811
     assert "« Prospection »" in systeme and "Produits vendus :" in systeme
     assert "Ventes et CRM :" in systeme
     assert "GOOGLEDRIVE_FIND_FILE" not in modele.outils_proposes
-    assert "GMAIL_FETCH_EMAILS" in modele.outils_proposes  # Gmail actif (fixture)
+    # Gmail est actif (fixture), mais la question ne parle pas de mails : pas proposé.
+    assert "GMAIL_FETCH_EMAILS" not in modele.outils_proposes
     resultats = [m["content"] for m in modele.vus[-1] if m["role"] == "tool"]
     assert '"produits"' in resultats[0] and "Déjà appelé" in resultats[1]

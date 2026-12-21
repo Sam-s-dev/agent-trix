@@ -1334,10 +1334,14 @@ def _contexte(sb: Supabase, membre: MembreConnecte, space_id: str) -> tuple[str,
     return espace, texte, actifs
 
 
-# Les actions avancées d'un outil ne sont proposées que lorsque la conversation en parle :
-# l'offre gratuite du modèle limite les jetons, et moins d'outils = choix plus sûrs.
+# Les outils Google ne sont proposés que lorsque la conversation en parle : l'offre gratuite
+# du modèle limite à 8 000 jetons par minute, et une question en demande au moins deux
+# appels. Moins d'outils = réponse possible, et choix plus sûrs.
 _MOTS_OUTILS = {
-    "gmail": r"mail|courriel|bo[iî]te|message|libell|dossier|transf[eé]r|corbeille|lu\b|non lu",
+    "gmail": (
+        r"mail|courriel|bo[iî]te|message|libell|dossier|transf[eé]r|corbeille|lu\b|non lu|"
+        r"envo[iy]|[eé]cri[sr]|relanc|r[eé]pond|brouillon"
+    ),
     "googlecalendar": (
         r"agenda|calendrier|rendez|rdv|r[eé]union|[eé]v[eé]nement|cr[eé]neau|d[eé]plac"
     ),
@@ -1353,11 +1357,19 @@ def boites_evoquees(textes: list[str]) -> set[str]:
     return {boite for boite, motif in _MOTS_OUTILS.items() if re.search(motif, contenu)}
 
 
+def _boite(outil: OutilTrix) -> str | None:
+    """Boîte Google d'un outil (None pour les outils internes de TRIX)."""
+    if outil.genre == "modele":
+        return "gmail"  # un modèle approuvé part par Gmail
+    if outil.genre == "action" and outil.nom in OUTILS:
+        return OUTILS[outil.nom].toolkit
+    return None
+
+
 def _disponible(outil: OutilTrix, actifs: set[str], evoquees: set[str] | None = None) -> bool:
-    if outil.nom in _AVANCES and evoquees is not None:
-        boite = OUTILS[outil.nom].toolkit
-        if boite not in evoquees:
-            return False
+    boite = _boite(outil)
+    if boite and evoquees is not None and boite not in evoquees:
+        return False
     return _connexion_active(outil, actifs)
 
 
