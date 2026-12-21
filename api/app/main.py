@@ -28,6 +28,7 @@ from app.routes import (
     memoire,
     modeles,
     moi,
+    objectifs,
     public,
     skills,
     trix,
@@ -110,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(skills.router)
     app.include_router(archives.router)
     app.include_router(factures.router)
+    app.include_router(objectifs.router)
     app.include_router(integrations.router)
     return app
 
