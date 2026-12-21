@@ -4,10 +4,11 @@ Tout est calculé par la base avec le jeton du membre : le menu ne contient que 
 sous-espaces autorisés pour son rôle, et chaque chiffre du tableau de bord est filtré par la RLS.
 """
 
+from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from app.core.auth import MembreConnecte, membre_connecte
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/moi", tags=["moi : profil, menu, tableau de bord"])
 Membre = Annotated[MembreConnecte, Depends(membre_connecte)]
 SB = Annotated[Supabase, Depends(get_supabase)]
 Acces = Literal["lecture", "limite", "total", "aucun"]
+PERIODES_INVALIDES = "Chaque période dure deux ans au plus, et sa fin suit son début."
 
 
 class Role(BaseModel):
@@ -66,9 +68,11 @@ class TableauDeBord(BaseModel):
     badges: dict[str, int]  # compteurs à afficher à côté des espaces du menu
 
 
-def _rpc(sb: Supabase, membre: MembreConnecte, fonction: str) -> Any:
+def _rpc(
+    sb: Supabase, membre: MembreConnecte, fonction: str, params: dict[str, Any] | None = None
+) -> Any:
     try:
-        return sb.as_user(membre.jeton).rpc(fonction, {})
+        return sb.as_user(membre.jeton).rpc(fonction, params or {})
     except ErreurBase as err:
         raise http_depuis_base(err) from None
 
@@ -140,6 +144,33 @@ def alertes(membre: Membre, sb: SB) -> list[dict[str, Any]]:
     """Ce qui demande l'attention du membre, calculé en direct avec ses droits (critique
     d'abord)."""
     return _rpc(sb, membre, "mes_alertes") or []
+
+
+@router.get("/comparaison")
+def comparaison(
+    membre: Membre,
+    sb: SB,
+    a_debut: Annotated[date, Query()],
+    a_fin: Annotated[date, Query()],
+    b_debut: Annotated[date, Query()],
+    b_fin: Annotated[date, Query()],
+) -> dict[str, Any]:
+    """Les mêmes indicateurs sur deux périodes (A étudiée, B de référence), calculés par la base
+    avec les droits du membre. Deux ans au plus par période, la fin après le début."""
+    for debut, fin in ((a_debut, a_fin), (b_debut, b_fin)):
+        if fin < debut or (fin - debut).days > 730:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, PERIODES_INVALIDES)
+    return _rpc(
+        sb,
+        membre,
+        "comparer_periodes",
+        {
+            "a_debut": a_debut.isoformat(),
+            "a_fin": a_fin.isoformat(),
+            "b_debut": b_debut.isoformat(),
+            "b_fin": b_fin.isoformat(),
+        },
+    )
 
 
 @router.get("/tableau-de-bord")

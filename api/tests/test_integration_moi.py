@@ -129,3 +129,17 @@ def test_alertes_selon_le_role(api, sb):  # noqa: F811
         assert {"cle", "niveau", "titre", "espace"} <= set(alerte)
         assert alerte["espace"] != "facturation"  # un commercial n'a pas accès à la facturation
     assert api.get("/moi/alertes").status_code == 401
+
+
+def test_comparaison_de_periodes(api, sb):  # noqa: F811
+    com = membre(sb, "commercial")
+    periodes = "a_debut=2026-03-01&a_fin=2026-03-31&b_debut=2026-02-01&b_fin=2026-02-28"
+    r = api.get(f"/moi/comparaison?{periodes}", headers=h(com["jeton"]))
+    assert r.status_code == 200, r.text
+    corps = r.json()
+    assert {"gagne_montant", "taux_transformation", "activites"} <= set(corps["ventes"]["a"])
+    assert corps["facturation"] is None  # un commercial n'a pas accès à la facturation
+    assert corps["courbe"]["points"][-1]["jour"] == 30
+    inverse = "a_debut=2026-03-31&a_fin=2026-03-01&b_debut=2026-02-01&b_fin=2026-02-28"
+    assert api.get(f"/moi/comparaison?{inverse}", headers=h(com["jeton"])).status_code == 400
+    assert api.get(f"/moi/comparaison?{periodes}").status_code == 401
