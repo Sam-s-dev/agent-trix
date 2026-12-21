@@ -11,6 +11,17 @@ Règles :
 
 Comptez environ 1 h la première fois.
 
+## Adresses actuelles (mises en ligne le 2026-12-08)
+
+| Quoi | Adresse |
+|---|---|
+| Application TRIX (à ouvrir et installer) | <https://trix-trillionx.pages.dev> |
+| API | `https://trix-api-lq2g.onrender.com` (vérification : `/health`) |
+| Base Supabase | projet `hojbbdvamxxevbrytpcm`, région eu-west-1 (Irlande) |
+
+Render a ajouté `-lq2g` au nom `trix-api` (nom déjà pris) : partout ci-dessous, utilisez
+l'adresse que Render affiche réellement.
+
 ---
 
 ## Étape 1 — Supabase (la base)
@@ -19,7 +30,7 @@ Comptez environ 1 h la première fois.
 2. **New project** :
    - nom : `trix` ;
    - mot de passe de la base : cliquez sur *Generate a password* et gardez-le ;
-   - région : **Central EU (Frankfurt)**, la même que Render ;
+   - région : en Europe, proche de Render (Francfort). Le projet actuel est en eu-west-1 ;
    - offre : **Free**.
 3. Dans votre terminal, à la racine du projet :
    ```
@@ -46,7 +57,8 @@ Comptez environ 1 h la première fois.
 8. **Authentication › URL Configuration** : à remplir à l'étape 4, quand l'adresse Cloudflare
    sera connue.
 9. **Authentication › Emails › SMTP Settings** : activez *Custom SMTP* avec Brevo (gratuit,
-   300 e-mails par jour), avec les mêmes valeurs qu'à l'étape 2.
+   300 e-mails par jour), avec les mêmes identifiants qu'à l'étape 2 (ici le port `587`
+   fonctionne : seul Render bloque ce port).
 10. **Storage › facture-identite** : déposez les 3 images du dossier `donnees-privees/facture/`.
     Ce stockage est privé : aucun membre, même administrateur, ne peut lire ces images ; seul
     le serveur le peut, et seulement pour une facture approuvée.
@@ -71,37 +83,48 @@ Comptez environ 1 h la première fois.
    | `SUPABASE_SECRET_KEY` | Secret key (étape 1.11) |
    | `GROQ_API_KEY` | votre clé Groq |
    | `COMPOSIO_API_KEY` | votre clé de projet Composio |
-   | `SMTP_HOST` / `SMTP_PORT` | `smtp-relay.brevo.com` / `587` |
+   | `SMTP_HOST` / `SMTP_PORT` | `smtp-relay.brevo.com` / **`2525`** (Render gratuit bloque 25, 465 et 587 : avec 587, les invitations échouent) |
    | `SMTP_USERNAME` / `SMTP_PASSWORD` | identifiants SMTP Brevo |
    | `SMTP_FROM` | `TRIX · TRILLIONX <adresse validée chez Brevo>` |
-   | `ALLOWED_HOSTS` | `["trix-api.onrender.com"]` (l'adresse que Render affiche) |
+   | `ALLOWED_HOSTS` | `["trix-api-lq2g.onrender.com"]` (l'adresse que Render affiche) |
    | `CORS_ORIGINS` | provisoire `["https://exemple.pages.dev"]`, corrigé à l'étape 4 |
    | `WEB_APP_URL` | provisoire `https://exemple.pages.dev`, corrigé à l'étape 4 |
 
 4. **Manual Deploy › Deploy latest commit**. Vérifiez ensuite que
-   `https://trix-api.onrender.com/health` répond.
+   `https://trix-api-lq2g.onrender.com/health` répond.
 
 ## Étape 3 — Cloudflare Pages (l'application web)
 
-1. Créez un compte sur <https://dash.cloudflare.com> (gratuit).
-2. **Workers & Pages › Create › Pages › Connect to Git** : choisissez le dépôt.
-3. Réglages de construction :
-   - Framework preset : *None*
-   - Build command : `npm run build`
-   - Build output directory : `dist`
-   - Root directory : `web`
-4. Variables d'environnement (ce ne sont pas des secrets) :
+L'application est construite sur l'ordinateur, puis envoyée telle quelle à Cloudflare
+(« envoi direct ») : rien ne se publie seul depuis GitHub.
+
+1. Créez un compte sur <https://dash.cloudflare.com> (gratuit), puis un jeton :
+   **My Profile › API Tokens › Create Token › modèle « Edit Cloudflare Workers »**.
+2. Construisez l'application avec les valeurs de production (ce ne sont pas des secrets) :
 
    | Variable | Valeur |
    |---|---|
    | `VITE_SUPABASE_URL` | `https://<REF>.supabase.co` |
    | `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key (JAMAIS la Secret key) |
-   | `VITE_API_URL` | `https://trix-api.onrender.com` |
-   | `NODE_VERSION` | `24` |
+   | `VITE_API_URL` | `https://trix-api-lq2g.onrender.com` |
 
-5. Nom du projet : `trix-trillionx`. L'adresse sera `https://trix-trillionx.pages.dev`.
-6. Après le premier déploiement : **Settings › Builds › Branch control** → désactivez les
-   déploiements automatiques. Ensuite, vous redéployez à la demande (*Retry deployment*).
+   puis `npm run build` dans `web/`.
+3. Vérifiez qu'aucune clé secrète (`sb_secret_…`) ni adresse locale (`127.0.0.1:8000`) n'est
+   dans `web/dist/assets`.
+4. Publiez avec l'outil `wrangler` (version 4), **lancé depuis un dossier hors du projet**, avec
+   `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` dans l'environnement :
+   ```
+   npx wrangler@4 pages project create trix-trillionx --production-branch main --force
+   npx wrangler@4 pages deploy <chemin>/web/dist --project-name trix-trillionx --branch main --commit-dirty=true
+   ```
+   - La création ne se fait qu'**une fois**. `--force` y est indispensable : sans lui,
+     Cloudflare crée un « Worker » (autre adresse, en `workers.dev`) au lieu d'un projet Pages.
+   - Lancé depuis `web/`, wrangler **modifie seul** `package.json` et `vite.config.ts` et
+     ajoute des dépendances non vérifiées : à refuser (`git checkout` de ces fichiers).
+5. L'adresse est `https://trix-trillionx.pages.dev`. Pour une mise à jour : refaire les
+   étapes 2 à 4 (sans la création).
+6. Un Worker `trix-trillionx` créé par erreur le 2026-12-08 existe encore, **désactivé** (son
+   adresse `workers.dev` est coupée). Il ne sert à rien et ne coûte rien.
 
 ## Étape 4 — Relier les trois
 
@@ -119,10 +142,12 @@ Comptez environ 1 h la première fois.
 Render Free s'endort après 15 minutes sans visite (1 minute de réveil), et la tâche de fond
 s'arrête avec lui. Pour l'éviter, créez un compte gratuit sur <https://cron-job.org> et ajoutez
 une tâche :
-- URL : `https://trix-api.onrender.com/health`
+- URL : `https://trix-api-lq2g.onrender.com/health`
 - toutes les **10 minutes**
 
-750 h par mois sont incluses : assez pour 24 h/24.
+750 h par mois sont incluses, mais **pour tout l'espace Render**, pas par service. TRIX
+éveillé 24 h/24 en consomme environ 744 : si d'autres services gratuits du même espace
+restent aussi éveillés, l'espace dépasse le quota et tout s'arrête jusqu'au mois suivant.
 
 ## Étape 6 — Premier administrateur
 
