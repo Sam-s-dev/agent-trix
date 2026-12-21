@@ -119,3 +119,13 @@ def test_synthese_facturation_selon_le_role(api, sb):  # noqa: F811
     r = api.get("/moi/synthese-facturation", headers=h(com["jeton"]))
     assert r.status_code == 200 and r.json() is None
     assert api.get("/moi/synthese-facturation").status_code == 401
+
+
+def test_alertes_selon_le_role(api, sb):  # noqa: F811
+    com = membre(sb, "commercial")
+    r = api.get("/moi/alertes", headers=h(com["jeton"]))
+    assert r.status_code == 200, r.text
+    for alerte in r.json():
+        assert {"cle", "niveau", "titre", "espace"} <= set(alerte)
+        assert alerte["espace"] != "facturation"  # un commercial n'a pas accès à la facturation
+    assert api.get("/moi/alertes").status_code == 401

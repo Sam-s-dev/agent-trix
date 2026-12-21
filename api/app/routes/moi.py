@@ -135,6 +135,13 @@ def synthese_facturation(membre: Membre, sb: SB) -> dict[str, Any] | None:
     return _rpc(sb, membre, "synthese_facturation")
 
 
+@router.get("/alertes")
+def alertes(membre: Membre, sb: SB) -> list[dict[str, Any]]:
+    """Ce qui demande l'attention du membre, calculé en direct avec ses droits (critique
+    d'abord)."""
+    return _rpc(sb, membre, "mes_alertes") or []
+
+
 @router.get("/tableau-de-bord")
 def tableau_de_bord(membre: Membre, sb: SB) -> TableauDeBord:
     return TableauDeBord(**_rpc(sb, membre, "mon_tableau_de_bord"))
