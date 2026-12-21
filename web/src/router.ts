@@ -12,6 +12,13 @@ export const router = createRouter({
       meta: { public: true },
     },
     {
+      // Lien reçu par e-mail : /invitation#jeton=… (page publique, sans compte).
+      path: "/invitation",
+      name: "invitation",
+      component: () => import("@/views/Invitation.vue"),
+      meta: { public: true, toujours: true },
+    },
+    {
       path: "/",
       component: () => import("@/layouts/EspaceTravail.vue"),
       children: [
@@ -29,6 +36,8 @@ export const router = createRouter({
 
 // Confort d'affichage uniquement : la vraie protection est faite par le serveur et la base.
 router.beforeEach(async (vers) => {
+  // La page d'invitation s'ouvre toujours, même si quelqu'un est déjà connecté sur l'appareil.
+  if (vers.meta.toujours) return;
   const { data } = await supabase.auth.getSession();
   const { data: niveau } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const complet =

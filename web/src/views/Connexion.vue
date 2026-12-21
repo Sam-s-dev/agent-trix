@@ -25,7 +25,9 @@ type Etape = "identifiants" | "code" | "activation";
 
 const router = useRouter();
 const etape = ref<Etape>("identifiants");
-const email = ref("");
+// Après la création du compte par invitation, l'adresse est déjà remplie.
+const email = ref(sessionStorage.getItem("trix-email-invite") ?? "");
+sessionStorage.removeItem("trix-email-invite");
 const motDePasse = ref("");
 const voirMotDePasse = ref(false);
 const code = ref("");
