@@ -889,6 +889,40 @@ def creer_activite(corps: ActiviteCreation, membre: Membre, sb: SB) -> ActiviteV
     return _creer(_db(membre, sb), "activities", ActiviteVue, corps, "Activité en double.")
 
 
+TypeActivite = Literal["appel", "email", "whatsapp", "reunion", "note", "tache"]
+
+
+@router.get("/historique")
+def historique(
+    membre: Membre,
+    sb: SB,
+    jours: Annotated[int | None, Query(ge=1, le=3650)] = 30,
+    type: TypeActivite | None = None,  # noqa: A002 — nom du filtre dans l'URL
+    acteur: Literal["membre", "trix"] | None = None,
+    auteur: UUID | None = None,
+    q: Annotated[str | None, Query(max_length=80)] = None,
+    limite: Annotated[int, Query(ge=1, le=200)] = 50,
+    decalage: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> dict[str, Any]:
+    """Journal des activités visibles par le membre (RLS), filtres et statistiques de la
+    période, calculés par la base. Sans « jours » : toute la période."""
+    try:
+        return _db(membre, sb).rpc(
+            "historique_activites",
+            {
+                "p_jours": jours,
+                "p_type": type,
+                "p_acteur": acteur,
+                "p_auteur": str(auteur) if auteur else None,
+                "p_recherche": q,
+                "p_limite": limite,
+                "p_decalage": decalage,
+            },
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+
+
 # ------------------------------------------------------------------------------- pipeline
 class PipelineLigne(BaseModel):
     product_id: str

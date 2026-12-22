@@ -283,3 +283,24 @@ def _entreprise(api, jeton: str) -> str:  # noqa: F811
         json={"name": f"Societe {_lettres()}", "city": "Mamou"},
     )
     return r.json()["id"]
+
+
+def test_historique_des_activites(api, equipe):  # noqa: F811
+    com1, com2, tech = (equipe[k]["jeton"] for k in ("com1", "com2", "tech"))
+    nom = f"Histo {_unique()}"
+    entreprise = api.post("/crm/entreprises", headers=h(com1), json={"name": nom}).json()
+    r = api.post(
+        "/crm/activites",
+        headers=h(com1),
+        json={"type": "appel", "subject": f"Appel {nom}", "company_id": entreprise["id"]},
+    )
+    assert r.status_code == 201, r.text
+    r = api.get("/crm/historique", headers=h(com1), params={"q": nom})
+    assert r.status_code == 200, r.text
+    corps = r.json()
+    assert corps["total"] == 1 and corps["elements"][0]["entreprise"] == nom
+    assert corps["stats"]["par_type"] == {"appel": 1}
+    assert api.get("/crm/historique", headers=h(com2), params={"q": nom}).json()["total"] == 0
+    assert api.get("/crm/historique", headers=h(tech)).status_code == 403
+    assert api.get("/crm/historique", headers=h(com1), params={"type": "fax"}).status_code == 422
+    assert api.get("/crm/historique").status_code == 401

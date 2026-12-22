@@ -36,6 +36,7 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   crm_entreprises: { ecran: charge(() => import("./espaces/Entreprises.vue")) },
   crm_opportunites: { ecran: charge(() => import("./espaces/Opportunites.vue")) },
   crm_devis: { ecran: charge(() => import("./espaces/Devis.vue")) },
+  crm_activites: { ecran: charge(() => import("./espaces/Activites.vue")) },
   crm_catalogue: { ecran: charge(() => import("./espaces/Catalogue.vue")) },
   app_en_attente: { ecran: Approbations, props: { mode: "attente" } },
   app_mes_decisions: { ecran: Approbations, props: { mode: "decisions" } },
