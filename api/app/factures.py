@@ -300,6 +300,9 @@ def rendre_pdf(
         p.champ(310.5, 204.5 + i * 12.6, etiquette, valeur[:60])
     jour = _date(facture["date_facture"])
     p.champ(37, 279.5, "Date de facture :", f"{jour:%d / %m / %Y}")
+    if proforma and facture.get("valide_jusqu_au"):
+        fin = _date(facture["valide_jusqu_au"])
+        p.champ(165, 279.5, "Valable jusqu'au :", f"{fin:%d / %m / %Y}")
     p.champ(301, 279.5, "Devise :", "Franc Guinéen (GNF)")
     if facture.get("objet"):
         objet = simpleSplit("Objet : " + facture["objet"], "Helvetica-Oblique", 7.4, 530)
@@ -348,19 +351,22 @@ def rendre_pdf(
 
     # Totaux
     t = max(y + 22, 424)
-    p.cadre(358, t, 200, t + 81, bord=OR, fond=GRIS_CLAIR)
-    for i, (etiquette, valeur) in enumerate(
-        [
-            ("Montant Brut", f"{gnf(facture['montant_brut'])} GNF"),
-            ("Total HT", f"{gnf(facture['montant_brut'])} GNF"),
-            ("TVA (18%)", "0 GNF (exonéré)"),
-        ]
-    ):
+    brut = facture["montant_brut"]
+    remise = brut - net
+    lignes_totaux = [("Montant Brut", f"{gnf(brut)} GNF")]
+    if remise > 0:
+        taux = f"{float(facture.get('remise_pct') or 0):g}".replace(".", ",")
+        lignes_totaux.append((f"Remise ({taux} %)", f"- {gnf(remise)} GNF"))
+    lignes_totaux += [("Total HT", f"{gnf(net)} GNF"), ("TVA (18%)", "0 GNF (exonéré)")]
+    decalage = 12.8 * (len(lignes_totaux) - 3)
+    p.cadre(358, t, 200, t + 81 + decalage, bord=OR, fond=GRIS_CLAIR)
+    for i, (etiquette, valeur) in enumerate(lignes_totaux):
         p.texte(367.5, t + 17 + i * 12.8, etiquette, "Times-Roman", 8, GRIS)
         larg = c.stringWidth(etiquette, "Times-Roman", 8)
         p.texte(367.5 + larg + 9, t + 17 + i * 12.8, valeur, "Times-Roman", 8)
-    p.texte(367.5, t + 58, "NET À PAYER", "Times-Bold", 8.6, VERT)
-    p.texte(367.5, t + 71, f"{gnf(net)} GNF", "Times-Bold", 10.8, VERT)
+    p.texte(367.5, t + 58 + decalage, "NET À PAYER", "Times-Bold", 8.6, VERT)
+    p.texte(367.5, t + 71 + decalage, f"{gnf(net)} GNF", "Times-Bold", 10.8, VERT)
+    t += decalage
     p.texte(
         31,
         t + 98,

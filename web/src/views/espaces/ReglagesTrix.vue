@@ -21,6 +21,7 @@ interface Reglages {
   resume_quotidien_heure: number;
   relance_jours: number;
   surveillance_mails: boolean;
+  remise_max_pct: number;
 }
 
 const CHAMPS: { cle: keyof Reglages; libelle: string; aide: string; min: number; max: number }[] = [
@@ -34,6 +35,7 @@ const CHAMPS: { cle: keyof Reglages; libelle: string; aide: string; min: number;
   { cle: "ia_messages_membre_heure", libelle: "Messages à TRIX par membre et par heure", aide: "protège l'offre gratuite du modèle", min: 0, max: 1000 },
   { cle: "resume_quotidien_heure", libelle: "Heure du résumé du matin", aide: "heure de Conakry", min: 0, max: 23 },
   { cle: "relance_jours", libelle: "Opportunité sans suivi signalée après", aide: "jours", min: 1, max: 90 },
+  { cle: "remise_max_pct", libelle: "Remise maximum sur un devis", aide: "en %, toujours relue par l'approbateur", min: 0, max: 50 },
 ];
 
 const reglages = ref<Reglages | null>(null);

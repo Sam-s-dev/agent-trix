@@ -361,6 +361,7 @@ class Reglages(BaseModel):
     resume_quotidien_heure: int
     relance_jours: int
     surveillance_mails: bool
+    remise_max_pct: float
 
 
 class ReglagesModification(BaseModel):
@@ -377,6 +378,8 @@ class ReglagesModification(BaseModel):
     resume_quotidien_heure: int | None = Field(default=None, ge=0, le=23)
     relance_jours: int | None = Field(default=None, ge=1, le=90)
     surveillance_mails: bool | None = None
+    # Plafond des remises qu'un devis peut accorder (en %).
+    remise_max_pct: float | None = Field(default=None, ge=0, le=50)
 
 
 class Pause(BaseModel):

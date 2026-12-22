@@ -37,7 +37,8 @@ CHAMPS = (
     "client_responsable,client_nom,client_adresse,client_ville_pays,client_telephone,"
     "client_email,reference_projet,objet,date_facture,lignes,montant_brut,net_a_payer,"
     "content_hash,origine,soumise_par,soumise_le,approuvee_par,approuvee_le,document_id,"
-    "created_by,created_at,updated_at,archived_at,companies(name),"
+    "created_by,created_at,updated_at,archived_at,deal_id,remise_pct,valide_jusqu_au,suivi,"
+    "suivi_le,suivi_motif,companies(name),"
     "products(name,code,facture_libelle_client),"
     "product_offers(name,prix_gnf,periodicite,acompte_type,acompte_valeur,acompte_moment,solde_mois)"
 )
@@ -64,10 +65,14 @@ class _Client(BaseModel):
     company_id: UUID | None = None
     offer_id: UUID | None = None
     quantite: int | None = Field(default=None, ge=1, le=1000)
+    # Remise en % : plafonnée par la base (réglage de l'administration), relue à l'approbation.
+    remise_pct: float | None = Field(default=None, ge=0, le=50)
+    valide_jusqu_au: date | None = None
 
 
 class Creation(_Client):
     nature: Nature
+    deal_id: UUID | None = None
     offer_id: UUID  # type: ignore[assignment]
     client_nom: str = Field(min_length=1, max_length=160)  # type: ignore[assignment]
 
@@ -115,10 +120,10 @@ def _erreur(err: ErreurBase) -> HTTPException:
     return http_depuis_base(err)
 
 
-def conditions_paiement(offre: dict[str, Any], quantite: int) -> str:
-    """Conditions de la formule du catalogue (calculées par le serveur)."""
+def conditions_paiement(offre: dict[str, Any], quantite: int, total: int | None = None) -> str:
+    """Conditions de la formule du catalogue (calculées par le serveur), sur le total remisé."""
     echeances = echeancier(
-        offre["prix_gnf"] * quantite,
+        offre["prix_gnf"] * quantite if total is None else total,
         offre["acompte_type"],
         offre["acompte_valeur"] * (quantite if offre["acompte_type"] == "montant" else 1),
         offre["acompte_moment"],
@@ -169,7 +174,7 @@ def _vue(f: dict[str, Any], paiements: list[dict[str, Any]], moi: str) -> dict[s
         "paye_gnf": paye,
         "reste_gnf": f["net_a_payer"] - paye if f["nature"] == "definitive" else None,
         "montant_lettres": montant_en_lettres(f["net_a_payer"]),
-        "conditions": conditions_paiement(offre, f["quantite"]) if offre else "",
+        "conditions": conditions_paiement(offre, f["quantite"], f["net_a_payer"]) if offre else "",
         "paiements": paiements,
         # Indication pour l'écran ; la base reste seule juge (quatre yeux).
         "je_peux_approuver": f["statut"] == "a_approuver"
@@ -440,6 +445,8 @@ def vers_definitive(ident: UUID, membre: Membre, sb: SB) -> dict[str, Any]:
             "client_email",
             "reference_projet",
             "objet",
+            "remise_pct",
+            "deal_id",
         )
         if source[k] is not None
     }
