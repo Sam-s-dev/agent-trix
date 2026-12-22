@@ -304,3 +304,33 @@ def test_historique_des_activites(api, equipe):  # noqa: F811
     assert api.get("/crm/historique", headers=h(tech)).status_code == 403
     assert api.get("/crm/historique", headers=h(com1), params={"type": "fax"}).status_code == 422
     assert api.get("/crm/historique").status_code == 401
+
+
+def test_previsions(api, equipe):  # noqa: F811
+    com1, com2, tech = (equipe[k]["jeton"] for k in ("com1", "com2", "tech"))
+    nom = f"Prev {_unique()}"
+    entreprise = api.post("/crm/entreprises", headers=h(com1), json={"name": nom}).json()
+    produit = api.get("/crm/produits", headers=h(com1)).json()[0]["id"]
+    r = api.post(
+        "/crm/opportunites",
+        headers=h(com1),
+        json={
+            "title": nom,
+            "company_id": entreprise["id"],
+            "product_id": produit,
+            "amount_gnf": 1_000_000,
+            "probability": 75,
+        },
+    )
+    assert r.status_code == 201, r.text
+    r = api.get("/crm/previsions", headers=h(com1), params={"mois": 3})
+    assert r.status_code == 200, r.text
+    corps = r.json()
+    affaire = next(a for a in corps["affaires"] if a["titre"] == nom)
+    assert affaire["pondere"] == 750_000 and affaire["categorie"] == "engage"
+    assert affaire["tranche"] == "sans_date" and affaire["a_fiabiliser"] is True
+    autres = api.get("/crm/previsions", headers=h(com2)).json()["affaires"]
+    assert all(a["titre"] != nom for a in autres)
+    assert api.get("/crm/previsions", headers=h(tech)).status_code == 403
+    assert api.get("/crm/previsions", headers=h(com1), params={"mois": 24}).status_code == 422
+    assert api.get("/crm/previsions").status_code == 401

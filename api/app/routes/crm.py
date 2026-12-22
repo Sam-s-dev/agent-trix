@@ -923,6 +923,30 @@ def historique(
         raise http_depuis_base(err) from None
 
 
+@router.get("/previsions")
+def previsions(
+    membre: Membre,
+    sb: SB,
+    mois: Annotated[int, Query(ge=1, le=12)] = 6,
+    produit: Annotated[str | None, Query(pattern=_ID_RE)] = None,
+    responsable: UUID | None = None,
+) -> dict[str, Any]:
+    """Prévision pondérée des opportunités ouvertes visibles par le membre (RLS) : par mois,
+    engagé / probable / possible, par produit, étape et responsable, calibration sur les
+    résultats réels des 365 derniers jours. Calculée par la base, lecture seule."""
+    try:
+        return _db(membre, sb).rpc(
+            "previsions_ventes",
+            {
+                "p_mois": mois,
+                "p_produit": produit,
+                "p_responsable": str(responsable) if responsable else None,
+            },
+        )
+    except ErreurBase as err:
+        raise http_depuis_base(err) from None
+
+
 # ------------------------------------------------------------------------------- pipeline
 class PipelineLigne(BaseModel):
     product_id: str
