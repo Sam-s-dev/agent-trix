@@ -1,4 +1,4 @@
-"""Prospection › Import et qualification.
+"""Prospection › Import et qualification, Score des prospects.
 
 Import d'une liste de prospects (fichier CSV/Excel ou lignes collées) : le serveur lit le fichier,
 propose la correspondance des colonnes, puis la base vérifie chaque ligne (nom, e-mail, téléphone
@@ -198,3 +198,49 @@ def qualifier(ident: UUID, corps: Qualification, membre: Membre, sb: SB) -> dict
             "p_montant": corps.montant_gnf,
         },
     )
+
+
+# ------------------------------------------------------------------------------- score
+@router.get("/scores")
+def scores(
+    membre: Membre,
+    sb: SB,
+    temperature: Literal["tous", "chaud", "tiede", "froid", "en_baisse"] = "tous",
+    responsable: UUID | None = None,
+    q: Annotated[str | None, Query(max_length=80)] = None,
+    tri: Literal["score", "variation", "nom", "fraicheur"] = "score",
+    limite: Annotated[int, Query(ge=1, le=200)] = 50,
+    decalage: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> dict[str, Any]:
+    """Score sur 100 de chaque prospect visible, calculé et expliqué par la base."""
+    return _rpc(
+        membre,
+        sb,
+        "scores_prospects",
+        {
+            "p_temperature": temperature,
+            "p_responsable": str(responsable) if responsable else None,
+            "p_recherche": q,
+            "p_tri": tri,
+            "p_limite": limite,
+            "p_decalage": decalage,
+        },
+    )
+
+
+class ReglagesScore(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    poids_profil: int = Field(ge=0, le=100)
+    poids_bant: int = Field(ge=0, le=100)
+    poids_engagement: int = Field(ge=0, le=100)
+    poids_fraicheur: int = Field(ge=0, le=100)
+    seuil_chaud: int = Field(ge=1, le=100)
+    seuil_tiede: int = Field(ge=0, le=99)
+    fraicheur_jours: int = Field(ge=14, le=365)
+    baisse_points: int = Field(ge=1, le=50)
+
+
+@router.put("/scores/reglages")
+def regler_score(corps: ReglagesScore, membre: Membre, sb: SB) -> dict[str, Any]:
+    """Nouveaux poids et seuils (accès total au sous-espace ; journalisé par la base)."""
+    return _rpc(membre, sb, "regler_score", {f"p_{k}": v for k, v in corps.model_dump().items()})
