@@ -23,6 +23,7 @@ from app.routes import (
     crm,
     devis,
     factures,
+    generes,
     health,
     integrations,
     invitations,
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(skills.router)
     app.include_router(archives.router)
     app.include_router(resumes.router)
+    app.include_router(generes.router)
     app.include_router(factures.router)
     app.include_router(devis.router)
     app.include_router(prospection.router)
