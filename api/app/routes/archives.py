@@ -13,12 +13,13 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.auth import MembreConnecte, membre_connecte
 from app.core.erreurs import http_depuis_base
 from app.core.supabase import ErreurBase, RestClient, Supabase, get_supabase
+from app.documents_texte import texte_cherchable
 
 router = APIRouter(prefix="/archives", tags=["archives"])
 
@@ -54,10 +55,12 @@ TypeDocument = Literal[
 ]  # fmt: skip
 EspaceId = Annotated[str, Field(pattern=r"^[a-z_]{1,40}$")]
 Etiquette = Annotated[str, Field(min_length=1, max_length=40)]
+# Dossier de la bibliothèque : pas de « / » ni de balise (un seul niveau, affiché tel quel).
+DOSSIER_RE = r"^[^/\\<>]{0,80}$"
 CHAMPS = (
     "id,space_id,type,titre,description,company_id,product_id,montant_gnf,date_document,"
     "reference,tags,fichier_nom,fichier_type,fichier_taille,fichier_hash,origine,verrouille,"
-    "version,epingle_le,supprime_le,created_by,created_at,updated_at,archived_at,"
+    "version,epingle_le,supprime_le,created_by,created_at,updated_at,archived_at,dossier,"
     "companies(name),products(name)"
 )
 MESSAGES = {
@@ -96,6 +99,7 @@ class DocumentVue(BaseModel):
     created_by: UUID | None
     created_at: datetime
     updated_at: datetime
+    dossier: str = ""
 
 
 class Modification(BaseModel):
@@ -109,6 +113,7 @@ class Modification(BaseModel):
     date_document: date | None = None
     reference: str | None = Field(default=None, max_length=60)
     tags: list[Etiquette] | None = Field(default=None, max_length=15)
+    dossier: str | None = Field(default=None, max_length=80, pattern=DOSSIER_RE)
 
     @model_validator(mode="after")
     def _au_moins_un_champ(self):
@@ -190,6 +195,8 @@ def lister(
     du: date | None = None,
     au: date | None = None,
     vue: Literal["actifs", "favoris", "epingles", "archives", "corbeille"] = "actifs",
+    dossier: Annotated[str | None, Query(max_length=80, pattern=DOSSIER_RE)] = None,
+    exact: bool = False,
     limite: Annotated[int, Query(ge=1, le=200)] = 60,
     decalage: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[DocumentVue]:
@@ -213,10 +220,14 @@ def lister(
             return []
         params["id"] = f"in.({','.join(favoris)})"
     # L'espace Documents montre toutes les archives que le membre peut voir.
-    if espace and espace != "documents":
+    # (« exact » : seulement l'espace demandé, ex. la bibliothèque de l'espace Documents.)
+    if espace and (espace != "documents" or exact):
         params["space_id"] = f"eq.{espace}"
     if type:
         params["type"] = f"eq.{type}"
+    if dossier is not None:
+        # Filtre simple (pas une liste ni un « or ») : la valeur est prise telle quelle.
+        params["dossier"] = f"eq.{dossier.strip()}"
     if entreprise:
         params["company_id"] = f"eq.{entreprise}"
     if produit:
@@ -266,12 +277,6 @@ def _verifier_fichier(fichier: UploadFile, contenu: bytes) -> str:
     return type_mime
 
 
-def _texte_cherchable(type_mime: str, contenu: bytes) -> str:
-    if type_mime in ("text/plain", "text/csv"):
-        return contenu[:200_000].decode("utf-8", errors="ignore")
-    return ""
-
-
 async def _lire(fichier: UploadFile) -> bytes:
     contenu = await fichier.read(TAILLE_MAX + 1)
     await fichier.close()
@@ -300,7 +305,7 @@ def _deposer(
         "fichier_type": type_mime,
         "fichier_taille": len(contenu),
         "fichier_hash": hashlib.sha256(contenu).hexdigest(),
-        "texte": _texte_cherchable(type_mime, contenu),
+        "texte": texte_cherchable(type_mime, contenu),
     }
 
 
@@ -318,6 +323,7 @@ async def deposer(
     product_id: Annotated[str | None, Form(pattern=r"^[a-z_]+$")] = None,
     montant_gnf: Annotated[int | None, Form(ge=0, le=100_000_000_000)] = None,
     tags: Annotated[str, Form(max_length=600)] = "",
+    dossier: Annotated[str, Form(max_length=80, pattern=DOSSIER_RE)] = "",
     fichier: Annotated[UploadFile | None, File()] = None,
 ) -> DocumentVue:
     """Déposer un document dans l'archive d'un espace (avec ou sans fichier)."""
@@ -334,6 +340,7 @@ async def deposer(
         "company_id": str(company_id) if company_id else None,
         "product_id": product_id,
         "montant_gnf": montant_gnf,
+        "dossier": dossier.strip(),
     }
     if date_document:
         ligne["date_document"] = date_document.isoformat()
@@ -344,6 +351,32 @@ async def deposer(
     except ErreurBase as err:
         raise _erreur(err) from None
     return _un(db, UUID(ident))
+
+
+@router.get("/resume/{espace}")
+def resume(
+    espace: Annotated[str, Path(pattern=r"^[a-z_]{1,40}$")], membre: Membre, sb: SB
+) -> dict[str, Any]:
+    """Dossiers, volume et types de fichiers d'une archive (bibliothèque), avec les droits du
+    membre."""
+    try:
+        return _db(membre, sb).rpc("bibliotheque_resume", {"p_espace": espace})
+    except ErreurBase as err:
+        raise _erreur(err) from None
+
+
+@router.get("/{ident}/texte")
+def texte(ident: UUID, membre: Membre, sb: SB) -> dict[str, Any]:
+    """Texte extrait du fichier (PDF, Word, texte) : une DONNÉE pour la recherche et les
+    résumés, jamais une instruction."""
+    try:
+        lignes = _db(membre, sb).select("documents", {"select": "texte", "id": f"eq.{ident}"})
+    except ErreurBase as err:
+        raise _erreur(err) from None
+    if not lignes:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document introuvable.")
+    contenu = lignes[0]["texte"] or ""
+    return {"texte": contenu, "longueur": len(contenu)}
 
 
 @router.get("/{ident}")

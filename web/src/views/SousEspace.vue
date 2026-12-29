@@ -50,6 +50,7 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   noj_activite_trix: { ecran: ActiviteTrix },
   tdb_activite_trix: { ecran: ActiviteTrix },
   noj_preferences: { ecran: charge(() => import("./espaces/Memoire.vue")) },
+  doc_bibliotheque: { ecran: charge(() => import("./espaces/Bibliotheque.vue")) },
   doc_modeles: { ecran: charge(() => import("./espaces/Modeles.vue")) },
   adm_membres: { ecran: charge(() => import("./espaces/Membres.vue")) },
   adm_connexions: { ecran: charge(() => import("./espaces/Connexions.vue")) },
