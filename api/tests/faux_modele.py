@@ -30,8 +30,11 @@ class FauxModele:
         self.analyses: list[str] = []
         self.garde_disponible = True
 
-    def repondre(self, messages: list[dict[str, Any]], outils: list[dict[str, Any]]) -> Reponse:
+    def repondre(
+        self, messages: list[dict[str, Any]], outils: list[dict[str, Any]], max_jetons: int = 1024
+    ) -> Reponse:
         self.vus.append(messages)
+        self.max_jetons = max_jetons
         self.outils_proposes = [o["function"]["name"] for o in outils]
         if callable(self.script):
             return self.script(messages)

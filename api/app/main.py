@@ -32,6 +32,7 @@ from app.routes import (
     objectifs,
     prospection,
     public,
+    resumes,
     skills,
     trix,
 )
@@ -112,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(modeles.router)
     app.include_router(skills.router)
     app.include_router(archives.router)
+    app.include_router(resumes.router)
     app.include_router(factures.router)
     app.include_router(devis.router)
     app.include_router(prospection.router)

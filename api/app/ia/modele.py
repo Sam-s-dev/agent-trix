@@ -54,7 +54,12 @@ class Reponse:
 
 
 class ModeleIA(Protocol):
-    def repondre(self, messages: list[dict[str, Any]], outils: list[dict[str, Any]]) -> Reponse: ...
+    def repondre(
+        self,
+        messages: list[dict[str, Any]],
+        outils: list[dict[str, Any]],
+        max_jetons: int = MAX_JETONS_REPONSE,
+    ) -> Reponse: ...
 
     def score_manipulation(self, texte: str) -> float | None: ...
 
@@ -122,13 +127,18 @@ class Groq:
             raise ModeleIndisponible(f"HTTP {r.status_code}")
         return r.json()
 
-    def repondre(self, messages: list[dict[str, Any]], outils: list[dict[str, Any]]) -> Reponse:
+    def repondre(
+        self,
+        messages: list[dict[str, Any]],
+        outils: list[dict[str, Any]],
+        max_jetons: int = MAX_JETONS_REPONSE,
+    ) -> Reponse:
         derniere: Exception | None = None
         for modele in self._modeles:
             corps: dict[str, Any] = {
                 "model": modele,
                 "messages": messages,
-                "max_completion_tokens": MAX_JETONS_REPONSE,
+                "max_completion_tokens": max(1, min(max_jetons, 4096)),
                 "temperature": 0.2,
             }
             if outils:
