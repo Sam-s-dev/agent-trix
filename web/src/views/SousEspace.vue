@@ -31,6 +31,7 @@ const ECRANS: Record<string, { ecran: Component; props?: Record<string, unknown>
   tdb_comparaison: { ecran: charge(() => import("./espaces/Comparaison.vue")) },
   tdb_projection: { ecran: charge(() => import("./espaces/Projection.vue")) },
   pro_prospects: { ecran: Contacts, props: { cycle: "prospect" } },
+  pro_import: { ecran: charge(() => import("./espaces/ImportQualification.vue")) },
   crm_tableau_de_bord: { ecran: charge(() => import("./espaces/TableauVentes.vue")) },
   crm_contacts: { ecran: Contacts },
   crm_entreprises: { ecran: charge(() => import("./espaces/Entreprises.vue")) },
